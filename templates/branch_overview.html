@@ -1,122 +1,95 @@
 {% extends 'base.html' %}
+{% from '_icons.html' import icon %}
 {% block title %}Branch Overview — Noddy Store{% endblock %}
+{% block extra_css %}{% include '_components.html' %}{% endblock %}
+
 {% block content %}
+{% set np = 'pos' if totals.net_profit > 0 else ('neg' if totals.net_profit < 0 else '') %}
+
 <div class="page-header">
-    <div><h2>Multi-Branch Overview</h2><p>Consolidated performance across all branches</p></div>
-    <a href="/reports" class="btn btn-primary">Detailed Reports</a>
+    <div>
+        <h2>Branch Overview</h2>
+        <p>All branches side by side</p>
+    </div>
+    <a href="/reports" class="btn btn-secondary">Detailed reports</a>
 </div>
 
-<!-- Consolidated totals -->
-<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:20px;">
+<div class="kpi-grid six">
     <div class="stat-card">
-        <div class="stat-icon" style="background:#2a1a00;font-size:1rem">💰</div>
-        <div class="stat-info">
-            <div class="number" style="color:#f39c12;font-size:0.95rem">TZS {{ "{:,.0f}".format(totals.today_revenue) }}</div>
-            <div class="label">Today Revenue</div>
-        </div>
+        <div class="stat-icon">{{ icon('banknote', 16) }}</div>
+        <div class="stat-info"><div class="number">TZS {{ "{:,.0f}".format(totals.today_revenue) }}</div><div class="label">Revenue today</div></div>
     </div>
     <div class="stat-card">
-        <div class="stat-icon" style="background:#0d2a1a;font-size:1rem">📈</div>
-        <div class="stat-info">
-            <div class="number" style="color:#00ff88;font-size:0.95rem">TZS {{ "{:,.0f}".format(totals.month_revenue) }}</div>
-            <div class="label">Month Revenue</div>
-        </div>
+        <div class="stat-icon">{{ icon('trending', 16) }}</div>
+        <div class="stat-info"><div class="number">TZS {{ "{:,.0f}".format(totals.month_revenue) }}</div><div class="label">Revenue this month</div></div>
     </div>
     <div class="stat-card">
-        <div class="stat-icon" style="background:#2a0d0d;font-size:1rem">💸</div>
-        <div class="stat-info">
-            <div class="number" style="color:#e94560;font-size:0.95rem">TZS {{ "{:,.0f}".format(totals.month_expenses) }}</div>
-            <div class="label">Month Expenses</div>
-        </div>
+        <div class="stat-icon">{{ icon('wallet', 16) }}</div>
+        <div class="stat-info"><div class="number">TZS {{ "{:,.0f}".format(totals.month_expenses) }}</div><div class="label">Expenses this month</div></div>
     </div>
-    <div class="stat-card" style="border-color:{% if totals.net_profit>=0 %}#27ae60{% else %}#c0392b{% endif %}">
-        <div class="stat-icon" style="background:{% if totals.net_profit>=0 %}#0d2a1a{% else %}#2a0d0d{% endif %};font-size:1rem">
-            {% if totals.net_profit>=0 %}✅{% else %}❌{% endif %}
-        </div>
-        <div class="stat-info">
-            <div class="number" style="color:{% if totals.net_profit>=0 %}#00ff88{% else %}#e94560{% endif %};font-size:0.95rem">
-                TZS {{ "{:,.0f}".format(totals.net_profit) }}
-            </div>
-            <div class="label">Net Profit</div>
-        </div>
+    <div class="stat-card {{ 'edge-pos' if np == 'pos' else ('edge-neg' if np == 'neg' else '') }}">
+        <div class="stat-icon">{{ icon('dollar', 16) }}</div>
+        <div class="stat-info"><div class="number {{ np }}">TZS {{ "{:,.0f}".format(totals.net_profit) }}</div><div class="label">Net profit</div></div>
     </div>
     <div class="stat-card">
-        <div class="stat-icon" style="background:#0d1a2a;font-size:1rem">👥</div>
-        <div class="stat-info">
-            <div class="number" style="color:#4a9eff">{{ totals.staff }}</div>
-            <div class="label">Total Staff</div>
-        </div>
+        <div class="stat-icon">{{ icon('user', 16) }}</div>
+        <div class="stat-info"><div class="number">{{ totals.staff }}</div><div class="label">Staff</div></div>
     </div>
-    <div class="stat-card" style="border-color:{% if totals.low_stock>0 %}#c0392b{% else %}#1e1e3a{% endif %}">
-        <div class="stat-icon" style="background:{% if totals.low_stock>0 %}#2a0d0d{% else %}#0d2a1a{% endif %};font-size:1rem">⚠</div>
+    <div class="stat-card">
+        <div class="stat-icon">{{ icon('package', 16) }}</div>
         <div class="stat-info">
-            <div class="number" style="color:{% if totals.low_stock>0 %}#e94560{% else %}#00ff88{% endif %}">
-                {{ totals.low_stock }}
-            </div>
-            <div class="label">Low Stock</div>
+            <div class="number">{{ totals.low_stock }}</div>
+            <div class="label">Low stock items</div>
+            {% if totals.low_stock > 0 %}<span class="chip warn">Needs restock</span>{% endif %}
         </div>
     </div>
 </div>
 
-<!-- Best branch -->
-{% if best %}
-<div class="card" style="margin-bottom:16px;border-color:#f39c12;">
+{% if best and best.month_revenue > 0 %}
+<div class="card">
     <div class="card-header">
-        <h3>🏆 Best Performing Branch This Month</h3>
+        <h3>Top branch this month</h3>
+        <span class="badge badge-info">#1</span>
     </div>
-    <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap;">
-        <div style="font-size:2.5rem">🏬</div>
-        <div style="flex:1">
-            <div style="font-size:1.3rem;font-weight:700;color:#f39c12">{{ best.branch.name }}</div>
-            <div style="color:#888;font-size:0.85rem">{{ best.branch.location }}</div>
+    <div class="pl-strip" style="grid-template-columns:2fr 1fr 1fr 1fr;">
+        <div class="pl-cell">
+            <div class="pl-value">{{ best.branch.name }}</div>
+            <div class="pl-sub">{{ best.branch.location }}</div>
         </div>
-        <div style="display:flex;gap:20px;flex-wrap:wrap;">
-            {% for label,value,color in [
-                ('Revenue',     best.month_revenue,  '#f39c12'),
-                ('Transactions',best.month_txns,     '#4a9eff'),
-                ('Net Profit',  best.net_profit,     '#00ff88' if best.net_profit>=0 else '#e94560')
-            ] %}
-            <div style="text-align:center;padding:0 16px;border-right:1px solid #1e1e3a;">
-                <div style="font-size:1.2rem;font-weight:700;color:{{ color }}">
-                    {% if label=='Transactions' %}{{ value }}{% else %}TZS {{ "{:,.0f}".format(value) }}{% endif %}
-                </div>
-                <div style="color:#888;font-size:0.72rem;text-transform:uppercase">{{ label }}</div>
-            </div>
-            {% endfor %}
+        <div class="pl-cell">
+            <div class="pl-label">Revenue</div>
+            <div class="pl-value">TZS {{ "{:,.0f}".format(best.month_revenue) }}</div>
+        </div>
+        <div class="pl-cell">
+            <div class="pl-label">Transactions</div>
+            <div class="pl-value">{{ best.month_txns }}</div>
+        </div>
+        <div class="pl-cell">
+            <div class="pl-label">Net profit</div>
+            <div class="pl-value {{ 'pos' if best.net_profit > 0 else ('neg' if best.net_profit < 0 else '') }}">TZS {{ "{:,.0f}".format(best.net_profit) }}</div>
         </div>
     </div>
 </div>
 {% endif %}
 
-<!-- Branch cards -->
-<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-bottom:20px;">
+<div class="notes" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr));margin-bottom:16px;">
     {% for bs in branch_stats %}
-    <div class="card" style="border-color:{% if bs.net_profit>=0 %}#2a5a2a{% else %}#5a2a2a{% endif %}">
+    <div class="card" style="margin-bottom:0;">
         <div class="card-header">
-            <h3>🏬 {{ bs.branch.name }}</h3>
-            <span class="badge badge-{% if bs.net_profit>=0 %}success{% else %}danger{% endif %}">
-                {% if bs.net_profit>=0 %}Profitable{% else %}Loss{% endif %}
-            </span>
+            <h3>{{ bs.branch.name }}</h3>
+            {% if bs.net_profit > 0 %}<span class="badge badge-success">Profitable</span>
+            {% elif bs.net_profit < 0 %}<span class="badge badge-danger">Loss</span>{% endif %}
         </div>
-        <table style="font-size:0.82rem;">
-            <tr><td style="color:#888;padding:5px 0">Today's Revenue</td>
-                <td style="color:#f39c12;font-weight:bold;text-align:right">TZS {{ "{:,.0f}".format(bs.today_revenue) }}</td></tr>
-            <tr><td style="color:#888;padding:5px 0">Today's Transactions</td>
-                <td style="color:#4a9eff;text-align:right">{{ bs.today_txns }}</td></tr>
-            <tr><td style="color:#888;padding:5px 0">Month Revenue</td>
-                <td style="color:#00ff88;text-align:right">TZS {{ "{:,.0f}".format(bs.month_revenue) }}</td></tr>
-            <tr><td style="color:#888;padding:5px 0">Month Expenses</td>
-                <td style="color:#e94560;text-align:right">TZS {{ "{:,.0f}".format(bs.month_expenses) }}</td></tr>
-            <tr style="border-top:1px solid #1e1e3a">
-                <td style="padding:5px 0;font-weight:bold">Net Profit</td>
-                <td style="color:{% if bs.net_profit>=0 %}#00ff88{% else %}#e94560{% endif %};font-weight:bold;text-align:right">
-                    TZS {{ "{:,.0f}".format(bs.net_profit) }}
-                </td>
-            </tr>
-            <tr><td style="color:#888;padding:5px 0">Staff</td>
-                <td style="text-align:right">{{ bs.staff_count }}</td></tr>
-            <tr><td style="color:#888;padding:5px 0">Low Stock Items</td>
-                <td style="color:{% if bs.low_stock>0 %}#e94560{% else %}#00ff88{% endif %};text-align:right">{{ bs.low_stock }}</td></tr>
+        <table class="kv">
+            <tr><td class="muted">Today's revenue</td><td class="right">TZS {{ "{:,.0f}".format(bs.today_revenue) }}</td></tr>
+            <tr><td class="muted">Today's transactions</td><td class="right">{{ bs.today_txns }}</td></tr>
+            <tr><td class="muted">Revenue this month</td><td class="right">TZS {{ "{:,.0f}".format(bs.month_revenue) }}</td></tr>
+            <tr><td class="muted">Expenses this month</td><td class="right">TZS {{ "{:,.0f}".format(bs.month_expenses) }}</td></tr>
+            <tr><td><strong>Net profit</strong></td>
+                <td class="right {{ 'pos' if bs.net_profit > 0 else ('neg' if bs.net_profit < 0 else '') }}"><strong>TZS {{ "{:,.0f}".format(bs.net_profit) }}</strong></td></tr>
+            <tr><td class="muted">Staff</td><td class="right">{{ bs.staff_count }}</td></tr>
+            <tr><td class="muted">Low stock items</td>
+                <td class="right">{{ bs.low_stock }}{% if bs.low_stock > 0 %} <span class="chip warn" style="margin:0 0 0 6px;">restock</span>{% endif %}</td></tr>
         </table>
         <div style="margin-top:12px;display:flex;gap:6px;">
             <a href="/reports?period=monthly" class="btn btn-secondary btn-sm">Report</a>
@@ -127,37 +100,34 @@
     {% endfor %}
 </div>
 
-<!-- Charts -->
-<div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px;">
+<div class="grid-21">
     <div class="card">
-        <div class="card-header"><h3>Weekly Sales Trend — All Branches</h3></div>
-        <canvas id="weeklyChart" height="120"></canvas>
+        <div class="card-header"><h3>Last 7 days — sales by branch</h3></div>
+        {% if weekly %}<canvas id="weeklyChart" height="120"></canvas>
+        {% else %}<p class="empty">No sales in the last 7 days</p>{% endif %}
     </div>
     <div class="card">
-        <div class="card-header"><h3>This Month — Branch Comparison</h3></div>
-        <canvas id="branchChart" height="120"></canvas>
+        <div class="card-header"><h3>This month — revenue</h3></div>
+        <canvas id="branchChart" height="160"></canvas>
     </div>
 </div>
 
-<!-- Debtors -->
 {% if debtors %}
 <div class="card">
     <div class="card-header">
-        <h3>⚠ Outstanding Debtors (All Branches)</h3>
-        <a href="/customers" class="btn btn-secondary btn-sm">Manage Customers</a>
+        <h3>Customers who owe money</h3>
+        <a href="/customers" class="btn btn-secondary btn-sm">Manage customers</a>
     </div>
     <table>
-        <thead>
-            <tr><th>Customer</th><th>Phone</th><th>Branch</th><th>Balance Owed</th><th>Credit Limit</th></tr>
-        </thead>
+        <thead><tr><th>Customer</th><th>Phone</th><th>Branch</th><th>Balance owed</th><th>Credit limit</th></tr></thead>
         <tbody>
             {% for d in debtors %}
             <tr>
                 <td><strong>{{ d.full_name }}</strong></td>
-                <td style="color:#888">{{ d.phone or '—' }}</td>
-                <td>{{ d.branch_name }}</td>
-                <td style="color:#e94560;font-weight:bold">TZS {{ "{:,.0f}".format(d.debit_balance) }}</td>
-                <td style="color:#888">{% if d.debit_limit>0 %}TZS {{ "{:,.0f}".format(d.debit_limit) }}{% else %}No limit{% endif %}</td>
+                <td class="muted">{{ d.phone or '—' }}</td>
+                <td>{{ d.branch_name or '—' }}</td>
+                <td class="neg"><strong>TZS {{ "{:,.0f}".format(d.debit_balance) }}</strong></td>
+                <td class="muted">{% if d.debit_limit > 0 %}TZS {{ "{:,.0f}".format(d.debit_limit) }}{% else %}No limit{% endif %}</td>
             </tr>
             {% endfor %}
         </tbody>
@@ -169,41 +139,59 @@
 {% block extra_js %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script>
-const weekly = {{ weekly|tojson }};
-const days   = [...new Set(weekly.map(w=>w.day))];
-const bnames = [...new Set(weekly.map(w=>w.branch_name))];
-const colors = ['#f39c12','#4a9eff','#00ff88','#e94560','#9b59b6','#1abc9c'];
+var PALETTE = ['#60A5FA','#A78BFA','#38BDF8','#818CF8','#94A3B8','#C4B5FD'];
+var weekly = {{ weekly|tojson }};
+var days = Array.from(new Set(weekly.map(function (w) { return w.day; })));
+var names = Array.from(new Set(weekly.map(function (w) { return w.branch_name; })));
 
-if(days.length){
-    new Chart(document.getElementById('weeklyChart'),{
-        type:'line',
-        data:{labels:days,
-              datasets:bnames.map((name,i)=>({
-                  label:name,
-                  data:days.map(d=>{
-                      const r=weekly.find(w=>w.day===d&&w.branch_name===name);
-                      return r?r.total:0;
-                  }),
-                  borderColor:colors[i%colors.length],
-                  backgroundColor:colors[i%colors.length]+'22',
-                  tension:.4,fill:false,pointRadius:3
-              }))},
-        options:{responsive:true,
-                 plugins:{legend:{display:true,labels:{color:'#888',font:{size:11}}}},
-                 scales:{x:{grid:{color:'#1e1e3a'},ticks:{color:'#888'}},
-                         y:{grid:{color:'#1e1e3a'},ticks:{color:'#888'},beginAtZero:true}}}
+if (days.length && document.getElementById('weeklyChart')) {
+    new Chart(document.getElementById('weeklyChart'), {
+        type: 'line',
+        data: {
+            labels: days,
+            datasets: names.map(function (name, i) {
+                return {
+                    label: name,
+                    data: days.map(function (d) {
+                        var r = weekly.find(function (w) { return w.day === d && w.branch_name === name; });
+                        return r ? r.total : 0;
+                    }),
+                    borderColor: PALETTE[i % PALETTE.length],
+                    backgroundColor: PALETTE[i % PALETTE.length] + '22',
+                    tension: .35, fill: false, pointRadius: 3
+                };
+            })
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: names.length > 1, labels: { color: '#9AA3B8', font: { size: 11 } } } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: '#6B7590' } },
+                y: { grid: { color: '#26304D' }, ticks: { color: '#6B7590' }, beginAtZero: true }
+            }
+        }
     });
 }
 
-fetch('/api/branch_chart').then(r=>r.json()).then(data=>{
-    new Chart(document.getElementById('branchChart'),{
-        type:'bar',
-        data:{labels:data.map(d=>d.name),
-              datasets:[{data:data.map(d=>d.revenue),
-                         backgroundColor:colors,borderRadius:6}]},
-        options:{responsive:true,plugins:{legend:{display:false}},
-                 scales:{x:{grid:{color:'#1e1e3a'},ticks:{color:'#888'}},
-                         y:{grid:{color:'#1e1e3a'},ticks:{color:'#888'},beginAtZero:true}}}
+fetch('/api/branch_chart').then(function (r) { return r.json(); }).then(function (data) {
+    new Chart(document.getElementById('branchChart'), {
+        type: 'bar',
+        data: {
+            labels: data.map(function (d) { return d.name; }),
+            datasets: [{
+                data: data.map(function (d) { return d.revenue; }),
+                backgroundColor: '#60A5FA', borderRadius: 6,
+                maxBarThickness: 44, barPercentage: 0.7, categoryPercentage: 0.7
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { display: false }, ticks: { color: '#6B7590' } },
+                y: { grid: { color: '#26304D' }, ticks: { color: '#6B7590' }, beginAtZero: true }
+            }
+        }
     });
 });
 </script>
