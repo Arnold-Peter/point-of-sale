@@ -1,190 +1,297 @@
 {% extends 'base.html' %}
 {% block title %}Reports — Noddy Store{% endblock %}
-{% block extra_css %}{% include '_components.html' %}{% endblock %}
 
 {% block content %}
-{% set np = 'pos' if net_profit > 0 else ('neg' if net_profit < 0 else '') %}
-
 <div class="page-header">
     <div>
-        <h2>Reports &amp; Analytics</h2>
-        <p>Profit and loss, expenses and best sellers</p>
+        <h2>Reports & Analytics</h2>
+        <p>Full financial performance overview with P&L</p>
     </div>
-    <a href="/reports/pdf?period={{ period }}&amp;from={{ date_from }}&amp;to={{ date_to }}"
-       class="btn btn-primary" target="_blank">Export PDF</a>
+
+    <a href="/reports/pdf?period={{ period }}&from={{ date_from }}&to={{ date_to }}"
+       class="btn btn-primary" target="_blank">📄 Export PDF</a>
 </div>
 
-<div class="filter-bar" style="align-items:center;">
-    <div class="seg">
-        {% for p, label in [('daily','Today'),('weekly','This week'),('monthly','This month'),('yearly','This year')] %}
-        <a href="/reports?period={{ p }}" class="{{ 'active' if period == p else '' }}">{{ label }}</a>
-        {% endfor %}
-    </div>
-    <span class="muted small">{{ date_from }} → {{ date_to }} · {{ transactions }} transactions</span>
+<!-- Period selector -->
+<div class="filter-bar" style="margin-bottom:16px;">
+    <span style="color:#888;font-size:0.82rem;font-weight:500;">Period:</span>
+
+    {% for p,label in [('daily','Today'),('weekly','This Week'),('monthly','This Month'),('yearly','This Year')] %}
+    <a href="/reports?period={{ p }}"
+       class="btn btn-sm {% if period==p %}btn-primary{% else %}btn-secondary{% endif %}">
+        {{ label }}
+    </a>
+    {% endfor %}
+
+    <span style="color:#555;font-size:0.78rem;margin-left:4px;">
+        {{ date_from }} → {{ date_to }}
+    </span>
+
+    <span style="color:#888;font-size:0.78rem;margin-left:8px;">
+        {{ transactions }} transactions
+    </span>
 </div>
 
-<!-- Profit & loss: one neutral strip, only net profit is coloured -->
+<!-- P&L Cards -->
+<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px;">
+
+    {% for label,value,color,bg in [
+        ('Revenue', revenue, '#f39c12','#1a1000'),
+        ('Cost of Goods', cost, '#9b59b6','#0d0514'),
+        ('Gross Profit', gross_profit, '#00ff88','#001a0d'),
+        ('Expenses', total_expenses,'#e94560','#1a0000'),
+        ('Net Profit', net_profit,
+            '#00ff88' if net_profit>=0 else '#e94560',
+            '#001a0d' if net_profit>=0 else '#1a0000')
+    ] %}
+
+    <div class="stat-card" style="background:{{ bg }};padding:14px;">
+        <div style="font-size:0.68rem;color:#888;text-transform:uppercase;">
+            {{ label }}
+        </div>
+
+        <div style="font-size:1rem;font-weight:700;color:{{ color }}">
+            TZS {{ "{:,.0f}".format(value) }}
+        </div>
+
+        {% if revenue>0 and label!='Revenue' %}
+        <div style="font-size:0.65rem;color:#555;">
+            {{ "{:.1f}".format(value/revenue*100) }}% of revenue
+        </div>
+        {% endif %}
+    </div>
+
+    {% endfor %}
+</div>
+
+<!-- P&L TABLE -->
 <div class="card">
     <div class="card-header">
-        <h3>Profit &amp; loss</h3>
-        <span class="muted small">Gross margin {{ "{:.1f}".format(margin) }}%</span>
+        <h3>Profit & Loss Statement — {{ date_from }} to {{ date_to }}</h3>
     </div>
-    <div class="pl-strip">
-        {% for label, value in [('Revenue', revenue), ('Cost of goods', cost), ('Gross profit', gross_profit), ('Expenses', total_expenses)] %}
-        <div class="pl-cell">
-            <div class="pl-label">{{ label }}</div>
-            <div class="pl-value">TZS {{ "{:,.0f}".format(value) }}</div>
-            {% if revenue > 0 and label != 'Revenue' %}
-            <div class="pl-sub">{{ "{:.1f}".format(value / revenue * 100) }}% of revenue</div>
-            {% endif %}
-        </div>
-        {% endfor %}
-        <div class="pl-cell">
-            <div class="pl-label">Net profit
-                {% if np == 'pos' %}<span class="badge badge-success">Profit</span>
-                {% elif np == 'neg' %}<span class="badge badge-danger">Loss</span>{% endif %}
-            </div>
-            <div class="pl-value {{ np }}">TZS {{ "{:,.0f}".format(net_profit) }}</div>
-            {% if revenue > 0 %}
-            <div class="pl-sub">{{ "{:.1f}".format(net_profit / revenue * 100) }}% of revenue</div>
-            {% endif %}
-        </div>
-    </div>
-</div>
 
-<!-- Advice: colour only on the left edge, and only when it means something -->
-<div class="card">
-    <div class="card-header"><h3>Advice</h3></div>
-    <div class="notes">
-        {% for a in advice %}
-        <div class="note {{ {'success':'good','danger':'bad','warning':'warn'}.get(a.type, '') }}">
-            <div class="note-title">{{ a.title }}</div>
-            <div class="note-text">{{ a.message }}</div>
-        </div>
-        {% endfor %}
-    </div>
-</div>
-
-<div class="grid-21">
-    <div class="card">
-        <div class="card-header"><h3>Sales trend</h3></div>
-        {% if daily_sales %}<canvas id="trendChart" height="120"></canvas>
-        {% else %}<p class="empty">No sales in this period</p>{% endif %}
-    </div>
-    <div class="card">
-        <div class="card-header"><h3>Expenses by category</h3></div>
-        {% if exp_by_cat %}<canvas id="expChart" height="160"></canvas>
-        {% else %}<p class="empty">No expenses recorded</p>{% endif %}
-    </div>
-</div>
-
-<div class="grid-2">
-    <div class="card">
-        <div class="card-header"><h3>Top products</h3></div>
-        <table>
-            <thead><tr><th>#</th><th>Product</th><th>Qty</th><th>Revenue</th><th>Profit</th></tr></thead>
-            <tbody>
-                {% for i, p in top_products|enumerate %}
-                <tr>
-                    <td class="rank">{{ i + 1 }}</td>
-                    <td><strong>{{ p.name }}</strong><div class="muted small">{{ p.cat_name or '—' }}</div></td>
-                    <td>{{ p.qty_sold }}</td>
-                    <td>TZS {{ "{:,.0f}".format(p.revenue) }}</td>
-                    <td class="{{ 'neg' if p.profit < 0 else '' }}">TZS {{ "{:,.0f}".format(p.profit) }}</td>
-                </tr>
-                {% else %}
-                <tr><td colspan="5" class="empty">No sales in this period</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    <div class="card">
-        <div class="card-header"><h3>Top categories</h3></div>
-        <table>
-            <thead><tr><th>#</th><th>Category</th><th>Department</th><th>Qty</th><th>Revenue</th></tr></thead>
-            <tbody>
-                {% for i, c in top_categories|enumerate %}
-                <tr>
-                    <td class="rank">{{ i + 1 }}</td>
-                    <td><strong>{{ c.cat_name or 'Uncategorised' }}</strong></td>
-                    <td class="muted">{{ c.dept_name or '—' }}</td>
-                    <td>{{ c.qty_sold }}</td>
-                    <td>TZS {{ "{:,.0f}".format(c.revenue) }}</td>
-                </tr>
-                {% else %}
-                <tr><td colspan="5" class="empty">No data</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
-
-{% if exp_by_cat %}
-<div class="card">
-    <div class="card-header"><h3>Expenses breakdown</h3></div>
     <table>
-        <thead><tr><th>Category</th><th>Amount</th><th>% of revenue</th><th>Advice</th></tr></thead>
         <tbody>
-            {% for e in exp_by_cat %}
-            {% set pct = (e.total / revenue * 100) if revenue > 0 else 0 %}
+
             <tr>
-                <td><span class="badge badge-info">{{ e.category }}</span></td>
-                <td>TZS {{ "{:,.0f}".format(e.total) }}</td>
-                <td>{{ "{:.1f}".format(pct) }}%</td>
+                <td>Total Revenue</td>
+                <td style="color:#f39c12;font-weight:700">
+                    TZS {{ "{:,.0f}".format(revenue) }}
+                </td>
+                <td>{{ transactions }} transactions</td>
+            </tr>
+
+            <tr>
+                <td>— Cost of Goods</td>
+                <td style="color:#9b59b6">
+                    (TZS {{ "{:,.0f}".format(cost) }})
+                </td>
+                <td>{{ "{:.1f}".format(cost/revenue*100 if revenue else 0) }}%</td>
+            </tr>
+
+            <tr style="background:#0d1a0d">
+                <td><strong>Gross Profit</strong></td>
+                <td style="color:#00ff88;font-weight:700">
+                    TZS {{ "{:,.0f}".format(gross_profit) }}
+                </td>
+                <td>{{ "{:.1f}".format(margin) }}%</td>
+            </tr>
+
+            <tr>
+                <td>— Expenses</td>
+                <td style="color:#e94560">
+                    (TZS {{ "{:,.0f}".format(total_expenses) }})
+                </td>
+                <td>{{ "{:.1f}".format(total_expenses/revenue*100 if revenue else 0) }}%</td>
+            </tr>
+
+            <tr>
+                <td><strong>NET PROFIT</strong></td>
+                <td style="color:{% if net_profit>=0 %}#00ff88{% else %}#e94560{% endif %}">
+                    TZS {{ "{:,.0f}".format(net_profit) }}
+                </td>
                 <td>
-                    {% if pct > 15 %}<span class="badge badge-danger">Minimize</span>
-                    {% elif pct > 8 %}<span class="badge badge-warn">Monitor</span>
-                    {% else %}<span class="badge badge-info">Keep the same</span>{% endif %}
+                    {% if net_profit>=0 %}
+                        <span class="badge badge-success">PROFIT</span>
+                    {% else %}
+                        <span class="badge badge-danger">LOSS</span>
+                    {% endif %}
                 </td>
             </tr>
-            {% endfor %}
+
+        </tbody>
+    </table>
+</div>
+
+<!-- AI ADVICE -->
+<div class="card">
+    <div class="card-header"><h3>🤖 AI Financial Advice</h3></div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;">
+
+        {% for a in advice %}
+        <div style="padding:14px;border-radius:10px;
+            background:
+            {% if a.type=='success' %}#0d2a1a
+            {% elif a.type=='danger' %}#2a0d0d
+            {% elif a.type=='info' %}#0d1a2a
+            {% else %}#2a1a00{% endif %};">
+
+            <div style="font-weight:600;color:
+                {% if a.type=='success' %}#00ff88
+                {% elif a.type=='danger' %}#e94560
+                {% elif a.type=='info' %}#4a9eff
+                {% else %}#f39c12{% endif %};">
+
+                {{ a.title }}
+            </div>
+
+            <div style="font-size:0.8rem;color:#aaa;">
+                {{ a.message }}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- TOP PRODUCTS -->
+<div class="card">
+    <div class="card-header"><h3>Top Selling Products</h3></div>
+
+    <table>
+        <thead>
+        <tr>
+            <th>#</th><th>Product</th><th>Qty</th><th>Revenue</th><th>Profit</th>
+        </tr>
+        </thead>
+
+        <tbody>
+        {% for p in top_products %}
+        <tr>
+
+            <td style="color:{% if loop.index0==0 %}#f39c12
+                            {% elif loop.index0==1 %}#aaa
+                            {% elif loop.index0==2 %}#cd7f32
+                            {% else %}#555{% endif %};font-weight:bold">
+
+                {% if loop.index0==0 %}🥇
+                {% elif loop.index0==1 %}🥈
+                {% elif loop.index0==2 %}🥉
+                {% else %}#{{ loop.index }}
+                {% endif %}
+
+            </td>
+
+            <td>
+                <strong>{{ p.name }}</strong><br>
+                <small style="color:#888">{{ p.cat_name or '—' }}</small>
+            </td>
+
+            <td>{{ p.qty_sold }}</td>
+
+            <td style="color:#f39c12">
+                TZS {{ "{:,.0f}".format(p.revenue) }}
+            </td>
+
+            <td style="color:{% if p.profit>=0 %}#00ff88{% else %}#e94560{% endif %}">
+                TZS {{ "{:,.0f}".format(p.profit) }}
+            </td>
+
+        </tr>
+        {% else %}
+        <tr><td colspan="5" style="text-align:center">No data</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- TOP CATEGORIES -->
+<div class="card">
+    <div class="card-header"><h3>Top Categories</h3></div>
+
+    <table>
+        <thead>
+        <tr><th>#</th><th>Category</th><th>Dept</th><th>Qty</th><th>Revenue</th></tr>
+        </thead>
+
+        <tbody>
+        {% for c in top_categories %}
+        <tr>
+
+            <td style="color:{% if loop.index0==0 %}#f39c12{% else %}#555{% endif %};font-weight:bold">
+                #{{ loop.index }}
+            </td>
+
+            <td>{{ c.cat_name or 'Uncategorised' }}</td>
+            <td style="color:#888">{{ c.dept_name or '—' }}</td>
+            <td>{{ c.qty_sold }}</td>
+            <td style="color:#f39c12">
+                TZS {{ "{:,.0f}".format(c.revenue) }}
+            </td>
+
+        </tr>
+        {% else %}
+        <tr><td colspan="5" style="text-align:center">No data</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- EXPENSES -->
+{% if exp_by_cat %}
+<div class="card">
+    <div class="card-header"><h3>Expenses Breakdown</h3></div>
+
+    <table>
+        <thead>
+        <tr><th>Category</th><th>Amount</th><th>%</th><th>Status</th></tr>
+        </thead>
+
+        <tbody>
+        {% for e in exp_by_cat %}
+        {% set pct = (e.total/revenue*100) if revenue>0 else 0 %}
+
+        <tr>
+            <td>{{ e.category }}</td>
+            <td style="color:#e94560">TZS {{ "{:,.0f}".format(e.total) }}</td>
+            <td>{{ "{:.1f}".format(pct) }}%</td>
+            <td>
+                {% if pct>15 %}🔴
+                {% elif pct>8 %}🟡
+                {% else %}🟢{% endif %}
+            </td>
+        </tr>
+
+        {% endfor %}
         </tbody>
     </table>
 </div>
 {% endif %}
+
 {% endblock %}
 
 {% block extra_js %}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script>
-var dailySales = {{ daily_sales|tojson }};
-if (dailySales.length && document.getElementById('trendChart')) {
-    new Chart(document.getElementById('trendChart'), {
-        type: 'line',
-        data: {
-            labels: dailySales.map(function (d) { return d.day; }),
-            datasets: [{
-                data: dailySales.map(function (d) { return d.total; }),
-                borderColor: '#60A5FA', backgroundColor: 'rgba(96,165,250,.12)',
-                tension: .35, fill: true, pointRadius: 3
-            }]
-        },
-        options: {
-            responsive: true,
-            plugins: { legend: { display: false } },
-            scales: {
-                x: { grid: { display: false }, ticks: { color: '#6B7590' } },
-                y: { grid: { color: '#26304D' }, ticks: { color: '#6B7590' }, beginAtZero: true }
-            }
+const ds = {{ daily_sales|tojson }};
+if(ds.length){
+    new Chart(document.getElementById('trendChart'),{
+        type:'line',
+        data:{
+            labels:ds.map(d=>d.day),
+            datasets:[{data:ds.map(d=>d.total),borderColor:'#f39c12',tension:.4}]
         }
     });
 }
-var expData = {{ exp_by_cat|tojson }};
-if (expData.length && document.getElementById('expChart')) {
-    new Chart(document.getElementById('expChart'), {
-        type: 'doughnut',
-        data: {
-            labels: expData.map(function (e) { return e.category; }),
-            datasets: [{
-                data: expData.map(function (e) { return e.total; }),
-                backgroundColor: ['#60A5FA','#A78BFA','#38BDF8','#818CF8','#94A3B8','#C4B5FD','#7DD3FC','#A5B4FC'],
-                borderColor: '#131A2E', borderWidth: 2
-            }]
-        },
-        options: {
-            responsive: true,
-            plugins: { legend: { display: true, position: 'bottom', labels: { color: '#9AA3B8', font: { size: 11 } } } }
-        }
+
+const ed = {{ exp_by_cat|tojson }};
+if(ed.length){
+    new Chart(document.getElementById('expChart'),{
+        type:'doughnut',
+        data:{
+            labels:ed.map(e=>e.category),
+            datasets:[{data:ed.map(e=>e.total)}]
+        } 
     });
 }
 </script>
