@@ -288,6 +288,13 @@ def dashboard():
     today = datetime.now().strftime('%Y-%m-%d')
     bs, be, bp = bf('s.branch_id'), bf('branch_id'), bf('p.branch_id')
     pl = pnl(conn, today, today)
+    
+    yesterday = (datetime.now() - dt.timedelta(days=1)).strftime('%Y-%m-%d')
+    prev = pnl(conn, yesterday, yesterday)
+    rev_change = ((pl['revenue'] - prev['revenue']) / prev['revenue'] * 100
+                  if prev['revenue'] > 0 else None)
+    
+    
 
     total_products = conn.execute(
         f"SELECT COUNT(*) FROM products p WHERE p.active=1 {bp}").fetchone()[0]
