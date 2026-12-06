@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% block title %}Account — Noddy Store POS{% endblock %}
+{% block extra_css %}{% include '_components.html' %}{% endblock %}
+{% block content %}
+<div class="page-header"><div><h2>Account</h2><p>Your business profile and password</p></div></div>
+{% if forced %}<div class="alert alert-error">Your password does not meet our security rules. Choose a new one to continue.</div>{% endif %}
+<div class="grid-2">
+  {% if session.role == 'admin' and biz %}
+  <div class="card">
+    <div class="card-header"><h3>Business profile</h3></div>
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="business">
+      <div class="form-group"><label>Business name</label>
+        <input name="business_name" value="{{ biz.name }}" required maxlength="80"></div>
+      <div class="form-group"><label>Business phone</label>
+        <input name="phone" value="{{ biz.phone or '' }}" required maxlength="20"></div>
+      <div class="form-group"><label>Email</label>
+        <input value="{{ biz.email or '—' }}" disabled></div>
+      <p class="muted small" style="margin-bottom:12px">This name appears on your dashboard and receipts.</p>
+      <button class="btn btn-primary" type="submit">Save profile</button>
+    </form>
+  </div>
+  {% endif %}
+  <div class="card">
+    <div class="card-header"><h3>Change password</h3></div>
+    <form method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="password">
+      <div class="form-group"><label>Current password</label>
+        <input type="password" name="current_password" required autocomplete="current-password"></div>
+      <div class="form-group"><label>New password</label>
+        <input type="password" name="new_password" required minlength="8" autocomplete="new-password"></div>
+      <div class="form-group"><label>Confirm new password</label>
+        <input type="password" name="confirm_password" required minlength="8" autocomplete="new-password"></div>
+      <p class="muted small" style="margin-bottom:12px">At least 8 characters, with a letter and a number. Other devices will be signed out.</p>
+      <button class="btn btn-primary" type="submit">Change password</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

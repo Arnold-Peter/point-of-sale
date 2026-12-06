@@ -1,186 +1,154 @@
 {% extends 'base.html' %}
-{% block title %}POS Terminal — Noddy Store{% endblock %}
+{% block title %}POS Terminal — Noddy Store POS{% endblock %}
 
 {% block extra_css %}
 <style>
-.pos-layout{display:grid;grid-template-columns:1fr 380px;gap:0;height:calc(100vh - 40px);}
-.products-panel{padding:16px;overflow-y:auto;border-right:1px solid #1e1e3a;}
-.cart-panel{background:#13132a;display:flex;flex-direction:column;height:100%;}
-.search-bar{display:flex;gap:8px;margin-bottom:12px;}
-.search-bar input{flex:1;padding:9px 13px;background:#0f0f1a;border:1px solid #2a2a4a;border-radius:8px;color:#fff;outline:none;font-size:0.88rem;}
-.search-bar input:focus{border-color:#f39c12;}
-.cat-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;}
-.cat-btn{padding:5px 12px;border-radius:20px;border:1px solid #2a2a4a;background:transparent;color:#888;cursor:pointer;font-size:0.78rem;transition:all .2s;}
-.cat-btn.active,.cat-btn:hover{background:#f39c12;color:#000;border-color:#f39c12;}
-.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;}
-.product-card{background:#13132a;border:1px solid #1e1e3a;border-radius:10px;padding:14px;cursor:pointer;transition:all .2s;position:relative;}
-.product-card:hover{border-color:#f39c12;background:#1a1a2e;}
-.product-card .pname{font-size:0.85rem;font-weight:500;margin-bottom:4px;color:#fff;}
-.product-card .pcat{font-size:0.72rem;color:#888;margin-bottom:6px;}
-.product-card .pprice{font-size:1rem;font-weight:700;color:#f39c12;}
-.product-card .pstock{font-size:0.7rem;color:#555;margin-top:3px;}
-.product-card.out-of-stock{opacity:.4;cursor:not-allowed;}
-.out-badge{position:absolute;top:6px;right:6px;background:#c0392b;color:#fff;font-size:0.65rem;padding:2px 6px;border-radius:4px;}
-.cart-header{padding:14px 16px;border-bottom:1px solid #1e1e3a;display:flex;justify-content:space-between;align-items:center;}
-.cart-header h3{font-size:0.95rem;color:#ccc;}
-.cart-items{flex:1;overflow-y:auto;padding:8px 16px;}
-.cart-item{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #1e1e3a;}
-.cart-item-name{flex:1;font-size:0.83rem;}
-.cart-item-price{font-size:0.78rem;color:#888;}
-.qty-ctrl{display:flex;align-items:center;gap:6px;}
-.qty-btn{width:24px;height:24px;border-radius:4px;border:none;background:#1e1e3a;color:#fff;cursor:pointer;font-size:0.9rem;display:flex;align-items:center;justify-content:center;}
-.qty-btn:hover{background:#f39c12;color:#000;}
-.qty-val{min-width:24px;text-align:center;font-size:0.85rem;}
-.cart-item-total{font-size:0.85rem;color:#f39c12;min-width:80px;text-align:right;}
-.cart-remove{color:#e94560;cursor:pointer;font-size:0.9rem;padding:2px 6px;}
-.cart-footer{padding:14px 16px;border-top:1px solid #1e1e3a;}
-.total-row{display:flex;justify-content:space-between;margin-bottom:8px;font-size:0.85rem;}
-.total-row.grand{font-size:1.1rem;font-weight:700;color:#f39c12;margin-top:8px;padding-top:8px;border-top:1px solid #1e1e3a;}
-.payment-btns{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:10px 0;}
-.pay-btn{padding:8px;border:1px solid #2a2a4a;background:transparent;color:#888;border-radius:8px;cursor:pointer;font-size:0.78rem;transition:all .2s;}
-.pay-btn.active{background:#f39c12;color:#000;border-color:#f39c12;}
-.checkout-btn{width:100%;padding:13px;background:#f39c12;border:none;border-radius:10px;color:#000;font-size:1rem;font-weight:700;cursor:pointer;transition:background .2s;margin-top:8px;}
-.checkout-btn:hover{background:#e08e0b;}
-.checkout-btn:disabled{background:#333;color:#666;cursor:not-allowed;}
-.paid-input{width:100%;padding:9px;background:#0f0f1a;border:1px solid #2a2a4a;border-radius:8px;color:#fff;outline:none;font-size:0.9rem;margin-bottom:8px;}
-.paid-input:focus{border-color:#f39c12;}
-.empty-cart{text-align:center;padding:40px 20px;color:#555;}
-.empty-cart .icon{font-size:2.5rem;margin-bottom:8px;}
+.pos-layout{display:grid;grid-template-columns:1fr 390px;gap:16px;height:calc(100vh - 40px);}
+.products-panel{display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;}
+.search-bar input{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);outline:none;font-size:.9rem;}
+.search-bar input:focus{border-color:var(--amber);}
+.cat-filters{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0;}
+.cat-btn{padding:5px 12px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text-2);cursor:pointer;font-size:.78rem;}
+.cat-btn:hover,.cat-btn.active{background:var(--raised);color:var(--text);border-color:var(--border-strong);}
+.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;overflow-y:auto;align-content:start;flex:1;min-height:0;}
+.product-card{display:block;width:100%;text-align:left;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;cursor:pointer;color:var(--text);font:inherit;transition:border-color .15s,background .15s;}
+.product-card:hover{border-color:var(--border-strong);background:var(--raised);}
+.pname{font-size:.85rem;font-weight:600;margin-bottom:3px;}
+.pcat{font-size:.72rem;color:var(--text-2);margin-bottom:6px;min-height:1em;}
+.pprice{font-size:1rem;font-weight:700;}
+.pstock{font-size:.7rem;color:var(--text-3);margin-top:3px;}
+.no-products{grid-column:1/-1;text-align:center;color:var(--text-2);padding:40px 10px;}
 
-/* Receipt modal */
-.receipt{background:#fff;color:#000;padding:20px;border-radius:8px;max-width:320px;margin:0 auto;font-family:'Courier New',monospace;font-size:0.82rem;}
-.receipt h2{text-align:center;font-size:1rem;margin-bottom:4px;}
-.receipt .store{text-align:center;font-size:0.75rem;color:#555;margin-bottom:12px;}
-.receipt hr{border:none;border-top:1px dashed #ccc;margin:8px 0;}
-.receipt .r-row{display:flex;justify-content:space-between;margin-bottom:3px;}
-.receipt .r-total{font-weight:bold;font-size:0.95rem;}
-.receipt .thank{text-align:center;margin-top:10px;font-size:0.78rem;color:#555;}
+.cart-panel{display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--border);border-radius:12px;}
+.cart-header{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.cart-header h3{font-size:.95rem;}
+.link-btn{background:none;border:none;color:var(--text-2);cursor:pointer;font-size:.8rem;}
+.link-btn:hover{color:var(--text);}
+.cart-items{flex:1;overflow-y:auto;padding:6px 16px;min-height:0;}
+.cart-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);}
+.ci-info{flex:1;min-width:0;}
+.ci-name{font-size:.84rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ci-sub{font-size:.74rem;color:var(--text-2);}
+.qty-ctrl{display:flex;align-items:center;gap:6px;}
+.qty-btn{width:26px;height:26px;border-radius:6px;border:1px solid var(--border);background:var(--raised);color:var(--text);cursor:pointer;}
+.qty-btn:hover{border-color:var(--amber);color:var(--amber);}
+.qty-val{min-width:22px;text-align:center;font-size:.85rem;}
+.ci-total{font-size:.85rem;font-weight:600;min-width:84px;text-align:right;}
+.ci-remove{background:none;border:none;color:var(--text-3);cursor:pointer;font-size:1rem;padding:2px 6px;}
+.ci-remove:hover{color:var(--danger);}
+.empty-cart{text-align:center;padding:40px 20px;color:var(--text-2);}
+.cart-footer{padding:14px 16px;border-top:1px solid var(--border);}
+.cart-footer select,.cart-footer input{width:100%;padding:9px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);outline:none;font-size:.88rem;margin-bottom:8px;}
+.cart-footer select:focus,.cart-footer input:focus{border-color:var(--amber);}
+.total-row{display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:6px;color:var(--text-2);}
+.total-row.grand{font-size:1.15rem;font-weight:700;color:var(--text);border-top:1px solid var(--border);padding-top:8px;margin-top:6px;}
+.payment-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0;}
+.pay-btn{padding:9px;border:1px solid var(--border);background:transparent;color:var(--text-2);border-radius:8px;cursor:pointer;font-size:.8rem;}
+.pay-btn:hover{color:var(--text);}
+.pay-btn.active{background:var(--raised);color:var(--text);border-color:var(--border-strong);font-weight:600;}
+.checkout-btn{width:100%;padding:13px;border:none;border-radius:10px;background:var(--amber);color:#111827;font-size:1rem;font-weight:700;cursor:pointer;}
+.checkout-btn:disabled{background:var(--raised);color:var(--text-3);cursor:not-allowed;}
+#pos-msg{display:none;margin-bottom:8px;}
+
+.receipt{background:#fff;color:#111;padding:18px;border-radius:8px;font-family:'Courier New',monospace;font-size:.82rem;max-width:340px;margin:0 auto;}
+.receipt h2{text-align:center;font-size:1.05rem;color:#111;margin-bottom:4px;word-break:break-word;}
+.receipt .r-sub{text-align:center;font-size:.74rem;color:#555;margin-bottom:6px;}
+.receipt hr{border:none;border-top:1px dashed #999;margin:8px 0;}
+.receipt .r-row{display:flex;justify-content:space-between;gap:10px;margin-bottom:3px;}
+.receipt .r-row span:first-child{word-break:break-word;}
+.receipt .r-total{font-weight:700;font-size:.95rem;}
+.receipt .r-thanks{text-align:center;margin-top:8px;font-size:.78rem;color:#444;}
+@media print{
+    @page{margin:5mm;}
+    body *{visibility:hidden !important;}
+    #printable,#printable *{visibility:visible !important;}
+    #printable{position:absolute !important;left:0;top:0;width:76mm;max-width:76mm;border-radius:0;}
+    .modal-overlay{background:none !important;}
+}
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="pos-layout">
 
-    <!-- Left: Products -->
     <div class="products-panel">
         <div class="search-bar">
-            <input type="text" id="prod-search"
-                   placeholder="Search product or scan barcode..."
-                   oninput="filterProducts()"/>
+            <input type="text" id="prod-search" placeholder="Search product or scan barcode..." autocomplete="off">
         </div>
         <div class="cat-filters">
-            <button class="cat-btn active" onclick="filterCat('',this)">All</button>
-            {% for c in categories %}
-            <button class="cat-btn"
-                    onclick="filterCat('{{ c.id }}',this)">
-                {{ c.name }}
-            </button>
-            {% endfor %}
+            <button type="button" class="cat-btn active" data-cat="">All</button>
+            {% for c in categories %}<button type="button" class="cat-btn" data-cat="{{ c.id }}">{{ c.name }}</button>{% endfor %}
         </div>
         <div class="product-grid" id="product-grid">
             {% for p in products %}
-            <div class="product-card {% if p.stock_qty==0 %}out-of-stock{% endif %}"
-                 data-id="{{ p.id }}"
-                 data-name="{{ p.name }}"
-                 data-price="{{ p.selling_price }}"
-                 data-stock="{{ p.stock_qty }}"
-                 data-cat="{{ p.category_id }}"
-                 onclick="addToCart(this)">
-                {% if p.stock_qty == 0 %}
-                <span class="out-badge">Out</span>
-                {% endif %}
+            <button type="button" class="product-card" data-id="{{ p.id }}" data-name="{{ p.name }}"
+                    data-price="{{ p.selling_price }}" data-stock="{{ p.stock_qty }}"
+                    data-cat="{{ p.category_id or '' }}" data-barcode="{{ p.barcode or '' }}">
                 <div class="pname">{{ p.name }}</div>
                 <div class="pcat">{{ p.cat_name or '' }}</div>
                 <div class="pprice">TZS {{ "{:,.0f}".format(p.selling_price) }}</div>
-                <div class="pstock">Stock: {{ p.stock_qty }} {{ p.unit }}</div>
-            </div>
+                <div class="pstock">{{ p.stock_qty }} {{ p.unit }}</div>
+            </button>
+            {% else %}
+            <div class="no-products">No products in stock yet.</div>
             {% endfor %}
         </div>
     </div>
 
-    <!-- Right: Cart -->
     <div class="cart-panel">
         <div class="cart-header">
-            <h3>🛒 Cart</h3>
-            <button onclick="clearCart()"
-                    style="background:transparent;border:none;color:#e94560;cursor:pointer;font-size:0.8rem;">
-                Clear All
-            </button>
+            <h3>Cart</h3>
+            <button type="button" class="link-btn" id="clear-btn">Clear All</button>
         </div>
-
-        <!-- Cart items -->
-        <div class="cart-items" id="cart-items">
+        <div class="cart-items">
             <div class="empty-cart" id="empty-msg">
-                <div class="icon">🛒</div>
-                <p>Cart is empty</p>
-                <p style="font-size:0.75rem;margin-top:4px">Click products to add</p>
+                <div>Cart is empty</div>
+                <div style="font-size:.75rem;margin-top:4px">Click products to add</div>
             </div>
+            <div id="cart-list"></div>
         </div>
-
-        <!-- Footer: totals + payment -->
         <div class="cart-footer">
-            <!-- Customer select -->
-            <select id="customer-select"
-                    style="width:100%;padding:8px;background:#0f0f1a;border:1px solid #2a2a4a;border-radius:8px;color:#fff;outline:none;margin-bottom:8px;font-size:0.83rem;">
-                <option value="">— Walk-in Customer —</option>
+            <div id="pos-msg" class="alert alert-error"></div>
+            <select id="customer-select">
+                <option value="" data-name="">— Walk-in Customer —</option>
                 {% for c in customers %}
-                <option value="{{ c.id }}"
-                        data-balance="{{ c.debit_balance }}"
-                        data-limit="{{ c.debit_limit }}">
-                    {{ c.full_name }}
-                    {% if c.debit_balance > 0 %}
-                    (Owes: TZS {{ "{:,.0f}".format(c.debit_balance) }})
-                    {% endif %}
-                </option>
+                <option value="{{ c.id }}" data-name="{{ c.full_name }}">{{ c.full_name }}{% if c.debit_balance > 0 %} (owes TZS {{ "{:,.0f}".format(c.debit_balance) }}){% endif %}</option>
                 {% endfor %}
             </select>
-
-            <!-- Totals -->
-            <div class="total-row">
-                <span>Items</span>
-                <span id="total-items">0</span>
-            </div>
-            <div class="total-row grand">
-                <span>TOTAL</span>
-                <span id="total-amount">TZS 0</span>
-            </div>
-
-            <!-- Payment type -->
+            <div class="total-row"><span>Items</span><span id="total-items">0</span></div>
+            <div class="total-row grand"><span>TOTAL</span><span id="total-amount">TZS 0</span></div>
             <div class="payment-btns">
-                <button class="pay-btn active" onclick="setPayment('cash',this)">💵 Cash</button>
-                <button class="pay-btn" onclick="setPayment('card',this)">💳 Card</button>
-                <button class="pay-btn" onclick="setPayment('credit',this)">📋 Credit</button>
+                <button type="button" class="pay-btn active" data-pay="cash">Cash</button>
+                <button type="button" class="pay-btn" data-pay="card">Card</button>
+                <button type="button" class="pay-btn" data-pay="credit">Credit</button>
             </div>
-
-            <!-- Paid amount (cash only) -->
             <div id="paid-section">
-                <input type="number" class="paid-input" id="paid-amount"
-                       placeholder="Amount paid by customer" step="100"/>
-                <div class="total-row">
-                    <span>Change</span>
-                    <span id="change-amount" style="color:#00ff88">TZS 0</span>
-                </div>
+                <input type="number" id="paid-amount" min="0" step="any" placeholder="Amount paid by customer" inputmode="decimal">
+                <div class="total-row"><span>Change</span><span id="change-amount">TZS 0</span></div>
             </div>
-
-            <!-- Notes -->
-            <input type="text" class="paid-input" id="sale-notes"
-                   placeholder="Notes (optional)" style="margin-top:4px;"/>
-
-            <button class="checkout-btn" id="checkout-btn"
-                    onclick="checkout()" disabled>
-                Complete Sale
-            </button>
+            <input type="text" id="sale-notes" maxlength="255" placeholder="Notes (optional)">
+            <button type="button" class="checkout-btn" id="checkout-btn" disabled>Complete Sale</button>
         </div>
     </div>
 </div>
 
-<!-- Receipt Modal -->
 <div class="modal-overlay" id="receiptModal">
-    <div class="modal" style="max-width:380px">
-        <div id="receipt-content"></div>
+    <div class="modal" style="max-width:400px">
+        <div class="receipt" id="printable">
+            <h2 id="r-business"></h2>
+            <div class="r-sub" id="r-sub"></div>
+            <hr>
+            <div id="r-head"></div>
+            <hr>
+            <div id="r-items"></div>
+            <hr>
+            <div id="r-totals"></div>
+            <hr>
+            <div class="r-thanks">Thank you for shopping!</div>
+        </div>
         <div class="modal-footer">
-            <button class="btn btn-secondary" onclick="window.print()">Print</button>
-            <button class="btn btn-primary" onclick="newSale()">New Sale</button>
+            <button type="button" class="btn btn-secondary" id="print-btn">Print</button>
+            <button type="button" class="btn btn-primary" id="new-sale-btn">New Sale</button>
         </div>
     </div>
 </div>
@@ -188,249 +156,157 @@
 
 {% block extra_js %}
 <script>
-let cart        = {};
-let paymentType = 'cash';
-
-// ── Add to cart ──────────────────────────────────────
-function addToCart(el) {
-    if (el.classList.contains('out-of-stock')) return;
-    const id    = el.dataset.id;
-    const name  = el.dataset.name;
-    const price = parseFloat(el.dataset.price);
-    const stock = parseInt(el.dataset.stock);
-
-    if (cart[id]) {
-        if (cart[id].qty >= stock) {
-            alert('Cannot exceed available stock!'); return;
-        }
-        cart[id].qty++;
-    } else {
-        cart[id] = { id, name, price, qty: 1, stock };
+(function () {
+    var cart = {}, payment = 'cash', activeCat = '';
+    var $ = function (id) { return document.getElementById(id); };
+    var fmt = function (n) { return Number(n).toLocaleString(); };
+    function el(tag, cls, txt) {
+        var e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (txt !== undefined) e.textContent = txt;       // textContent only: product names can never run as code
+        return e;
     }
-    renderCart();
-}
-
-function changeQty(id, delta) {
-    if (!cart[id]) return;
-    cart[id].qty += delta;
-    if (cart[id].qty <= 0) delete cart[id];
-    else if (cart[id].qty > cart[id].stock) cart[id].qty = cart[id].stock;
-    renderCart();
-}
-
-function removeItem(id) {
-    delete cart[id];
-    renderCart();
-}
-
-function clearCart() {
-    cart = {};
-    renderCart();
-}
-
-// ── Render cart ──────────────────────────────────────
-function renderCart() {
-    const container = document.getElementById('cart-items');
-    const emptyMsg  = document.getElementById('empty-msg');
-    const ids       = Object.keys(cart);
-
-    if (!ids.length) {
-        emptyMsg.style.display = 'block';
-        document.getElementById('checkout-btn').disabled = true;
-        document.getElementById('total-items').textContent  = '0';
-        document.getElementById('total-amount').textContent = 'TZS 0';
-        document.getElementById('change-amount').textContent = 'TZS 0';
-        // Remove all item rows
-        container.querySelectorAll('.cart-item').forEach(e => e.remove());
-        return;
+    function msg(text) {
+        var m = $('pos-msg');
+        m.textContent = text; m.style.display = 'block';
+        clearTimeout(msg.t); msg.t = setTimeout(function () { m.style.display = 'none'; }, 6000);
     }
+    function total() { return Object.keys(cart).reduce(function (s, id) { return s + cart[id].price * cart[id].qty; }, 0); }
 
-    emptyMsg.style.display = 'none';
-    document.getElementById('checkout-btn').disabled = false;
-
-    // Rebuild items
-    container.querySelectorAll('.cart-item').forEach(e => e.remove());
-    let total = 0, totalItems = 0;
-
-    ids.forEach(id => {
-        const item  = cart[id];
-        const iTotal = item.price * item.qty;
-        total      += iTotal;
-        totalItems += item.qty;
-
-        const div = document.createElement('div');
-        div.className = 'cart-item';
-        div.innerHTML = `
-            <div style="flex:1">
-                <div class="cart-item-name">${item.name}</div>
-                <div class="cart-item-price">
-                    TZS ${item.price.toLocaleString()} × ${item.qty}
-                </div>
-            </div>
-            <div class="qty-ctrl">
-                <button class="qty-btn" onclick="changeQty('${id}',-1)">−</button>
-                <span class="qty-val">${item.qty}</span>
-                <button class="qty-btn" onclick="changeQty('${id}',1)">+</button>
-            </div>
-            <div class="cart-item-total">TZS ${iTotal.toLocaleString()}</div>
-            <span class="cart-remove" onclick="removeItem('${id}')">✕</span>
-        `;
-        container.insertBefore(div, emptyMsg);
-    });
-
-    document.getElementById('total-items').textContent  = totalItems;
-    document.getElementById('total-amount').textContent =
-        'TZS ' + total.toLocaleString();
-    updateChange();
-}
-
-// ── Payment ──────────────────────────────────────────
-function setPayment(type, btn) {
-    paymentType = type;
-    document.querySelectorAll('.pay-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('paid-section').style.display =
-        type === 'cash' ? 'block' : 'none';
-}
-
-function updateChange() {
-    const total = getTotal();
-    const paid  = parseFloat(document.getElementById('paid-amount').value) || 0;
-    const change = Math.max(0, paid - total);
-    document.getElementById('change-amount').textContent =
-        'TZS ' + change.toLocaleString();
-}
-
-document.getElementById('paid-amount')
-        .addEventListener('input', updateChange);
-
-function getTotal() {
-    return Object.values(cart).reduce(
-        (s, i) => s + i.price * i.qty, 0
-    );
-}
-
-// ── Search & filter ──────────────────────────────────
-let activeCat = '';
-
-function filterCat(catId, btn) {
-    activeCat = catId;
-    document.querySelectorAll('.cat-btn')
-            .forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    filterProducts();
-}
-
-function filterProducts() {
-    const q    = document.getElementById('prod-search').value.toLowerCase();
-    const cards = document.querySelectorAll('.product-card');
-    cards.forEach(card => {
-        const name  = card.dataset.name.toLowerCase();
-        const cat   = card.dataset.cat;
-        const matchQ   = !q || name.includes(q);
-        const matchCat = !activeCat || cat === activeCat;
-        card.style.display = (matchQ && matchCat) ? 'block' : 'none';
-    });
-}
-
-// ── Checkout ─────────────────────────────────────────
-function checkout() {
-    const ids = Object.keys(cart);
-    if (!ids.length) return;
-
-    const total      = getTotal();
-    const paidInput  = parseFloat(document.getElementById('paid-amount').value) || 0;
-    const customerId = document.getElementById('customer-select').value;
-    const notes      = document.getElementById('sale-notes').value;
-
-    if (paymentType === 'cash' && paidInput < total) {
-        alert('Paid amount is less than total!'); return;
-    }
-    if (paymentType === 'credit' && !customerId) {
-        alert('Please select a customer for credit sale!'); return;
-    }
-
-    const cartArr = Object.values(cart).map(i => ({
-        id: i.id, qty: i.qty, price: i.price
-    }));
-
-    document.getElementById('checkout-btn').disabled = true;
-    document.getElementById('checkout-btn').textContent = 'Processing...';
-
-    fetch('/pos/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            cart:         cartArr,
-            payment_type: paymentType,
-            paid_amount:  paidInput,
-            customer_id:  customerId || null,
-            notes
-        })
-    })
-    .then(r => r.json())
-    .then(data => {
-        if (data.success) {
-            showReceipt(data);
+    function addToCart(card) {
+        var id = card.dataset.id, stock = parseInt(card.dataset.stock, 10), it = cart[id];
+        if (it) {
+            if (it.qty >= stock) { msg('Cannot exceed the available stock.'); return; }
+            it.qty++;
         } else {
-            alert(data.message);
-            document.getElementById('checkout-btn').disabled = false;
-            document.getElementById('checkout-btn').textContent = 'Complete Sale';
+            cart[id] = { id: id, name: card.dataset.name, price: parseFloat(card.dataset.price), qty: 1, stock: stock };
         }
+        render();
+    }
+    function change(id, d) {
+        var it = cart[id]; if (!it) return;
+        it.qty += d;
+        if (it.qty <= 0) delete cart[id];
+        else if (it.qty > it.stock) { it.qty = it.stock; msg('Cannot exceed the available stock.'); }
+        render();
+    }
+    function row(it) {
+        var d = el('div', 'cart-item'), info = el('div', 'ci-info');
+        info.appendChild(el('div', 'ci-name', it.name));
+        info.appendChild(el('div', 'ci-sub', 'TZS ' + fmt(it.price) + ' × ' + it.qty));
+        var q = el('div', 'qty-ctrl'), minus = el('button', 'qty-btn', '−'), plus = el('button', 'qty-btn', '+');
+        minus.type = plus.type = 'button';
+        minus.onclick = function () { change(it.id, -1); };
+        plus.onclick = function () { change(it.id, 1); };
+        q.appendChild(minus); q.appendChild(el('span', 'qty-val', it.qty)); q.appendChild(plus);
+        var rm = el('button', 'ci-remove', '✕'); rm.type = 'button';
+        rm.onclick = function () { delete cart[it.id]; render(); };
+        d.appendChild(info); d.appendChild(q);
+        d.appendChild(el('div', 'ci-total', 'TZS ' + fmt(it.price * it.qty))); d.appendChild(rm);
+        return d;
+    }
+    function render() {
+        var list = $('cart-list'), ids = Object.keys(cart), count = 0;
+        list.innerHTML = '';
+        ids.forEach(function (id) { count += cart[id].qty; list.appendChild(row(cart[id])); });
+        $('empty-msg').style.display = ids.length ? 'none' : 'block';
+        $('total-items').textContent = count;
+        $('total-amount').textContent = 'TZS ' + fmt(total());
+        $('checkout-btn').disabled = !ids.length;
+        updateChange();
+    }
+    function updateChange() {
+        var paid = parseFloat($('paid-amount').value) || 0;
+        $('change-amount').textContent = 'TZS ' + fmt(Math.max(0, paid - total()));
+    }
+
+    document.querySelectorAll('.product-card').forEach(function (c) { c.addEventListener('click', function () { addToCart(c); }); });
+    $('clear-btn').onclick = function () { cart = {}; render(); };
+    $('paid-amount').addEventListener('input', updateChange);
+    document.querySelectorAll('.pay-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+            payment = b.dataset.pay;
+            document.querySelectorAll('.pay-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+            $('paid-section').style.display = payment === 'cash' ? 'block' : 'none';
+        });
     });
-}
 
-function showReceipt(data) {
-    const itemsHtml = data.items.map(i => `
-        <div class="r-row">
-            <span>${i.name} x${i.qty}</span>
-            <span>TZS ${i.total.toLocaleString()}</span>
-        </div>
-    `).join('');
+    function filterProducts() {
+        var q = $('prod-search').value.trim().toLowerCase();
+        document.querySelectorAll('.product-card').forEach(function (c) {
+            var okQ = !q || c.dataset.name.toLowerCase().indexOf(q) > -1 || c.dataset.barcode.toLowerCase() === q;
+            var okC = !activeCat || c.dataset.cat === activeCat;
+            c.style.display = (okQ && okC) ? 'block' : 'none';
+        });
+    }
+    $('prod-search').addEventListener('input', filterProducts);
+    $('prod-search').addEventListener('keydown', function (e) {        // barcode scanners press Enter
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var q = this.value.trim().toLowerCase(), hit = null, shown = [];
+        document.querySelectorAll('.product-card').forEach(function (c) {
+            if (c.dataset.barcode && c.dataset.barcode.toLowerCase() === q) hit = c;
+            if (c.style.display !== 'none') shown.push(c);
+        });
+        hit = hit || (shown.length === 1 ? shown[0] : null);
+        if (hit) { addToCart(hit); this.value = ''; filterProducts(); } else { msg('No single product matches.'); }
+    });
+    document.querySelectorAll('.cat-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+            activeCat = b.dataset.cat;
+            document.querySelectorAll('.cat-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+            filterProducts();
+        });
+    });
 
-    document.getElementById('receipt-content').innerHTML = `
-        <div class="receipt" id="printable">
-            <h2>🏪 NODDY STORE</h2>
-            <div class="store">${data.branch}<br>${data.datetime}</div>
-            <hr/>
-            <div class="r-row"><span>Receipt:</span><span>${data.receipt_no}</span></div>
-            <div class="r-row"><span>Cashier:</span><span>${data.cashier}</span></div>
-            <hr/>
-            ${itemsHtml}
-            <hr/>
-            <div class="r-row r-total">
-                <span>TOTAL</span>
-                <span>TZS ${data.total.toLocaleString()}</span>
-            </div>
-            ${data.payment === 'cash' ? `
-            <div class="r-row">
-                <span>Paid</span>
-                <span>TZS ${data.paid.toLocaleString()}</span>
-            </div>
-            <div class="r-row">
-                <span>Change</span>
-                <span>TZS ${data.change.toLocaleString()}</span>
-            </div>` : ''}
-            <div class="r-row">
-                <span>Payment</span>
-                <span>${data.payment.toUpperCase()}</span>
-            </div>
-            <hr/>
-            <div class="thank">Thank you for shopping!<br>Come again 😊</div>
-        </div>
-    `;
-    document.getElementById('receiptModal').classList.add('show');
-}
+    function line(parent, left, right, cls) {
+        var r = el('div', 'r-row' + (cls ? ' ' + cls : ''));
+        r.appendChild(el('span', '', left)); r.appendChild(el('span', '', right));
+        parent.appendChild(r);
+    }
+    function showReceipt(d, customerName) {
+        $('r-business').textContent = d.business;
+        $('r-sub').textContent = (d.branch ? d.branch + ' · ' : '') + d.datetime;
+        var head = $('r-head'), items = $('r-items'), tot = $('r-totals');
+        head.innerHTML = items.innerHTML = tot.innerHTML = '';
+        line(head, 'Receipt', d.receipt_no); line(head, 'Cashier', d.cashier);
+        if (customerName) line(head, 'Customer', customerName);
+        d.items.forEach(function (i) { line(items, i.name + ' x' + i.qty, 'TZS ' + fmt(i.total)); });
+        line(tot, 'TOTAL', 'TZS ' + fmt(d.total), 'r-total');
+        line(tot, 'Payment', d.payment.toUpperCase());
+        if (d.payment === 'cash') { line(tot, 'Paid', 'TZS ' + fmt(d.paid)); line(tot, 'Change', 'TZS ' + fmt(d.change)); }
+        if (d.payment === 'credit') line(tot, 'On credit', 'TZS ' + fmt(d.total));
+        $('receiptModal').classList.add('show');
+    }
 
-function newSale() {
-    document.getElementById('receiptModal').classList.remove('show');
-    clearCart();
-    document.getElementById('paid-amount').value = '';
-    document.getElementById('sale-notes').value  = '';
-    document.getElementById('checkout-btn').disabled  = false;
-    document.getElementById('checkout-btn').textContent = 'Complete Sale';
-    // Reload to refresh stock
-    location.reload();
-}
+    $('checkout-btn').addEventListener('click', function () {
+        var ids = Object.keys(cart), btn = this, t = total();
+        if (!ids.length) return;
+        var paid = parseFloat($('paid-amount').value) || 0, cust = $('customer-select').value;
+        var opt = $('customer-select').selectedOptions[0], cname = cust && opt ? opt.dataset.name : '';
+        if (payment === 'cash' && paid < t) { msg('The amount paid is less than the total.'); return; }
+        if (payment === 'credit' && !cust) { msg('Select a customer for a credit sale.'); return; }
+        btn.disabled = true; btn.textContent = 'Processing...';
+        fetch('/pos/checkout', {
+            method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                cart: ids.map(function (i) { return { id: cart[i].id, qty: cart[i].qty }; }),
+                payment_type: payment, paid_amount: payment === 'cash' ? paid : t,
+                customer_id: cust || null, notes: $('sale-notes').value
+            })
+        }).then(function (r) { return r.json(); }).then(function (d) {
+            if (d.success) { showReceipt(d, cname); return; }
+            if (d.expired) { location.href = '/login'; return; }
+            msg(d.message || 'Could not complete the sale.');
+            btn.disabled = false; btn.textContent = 'Complete Sale';
+        }).catch(function () {
+            msg('Network problem. Please try again.');
+            btn.disabled = false; btn.textContent = 'Complete Sale';
+        });
+    });
+    $('print-btn').onclick = function () { window.print(); };
+    $('new-sale-btn').onclick = function () { location.reload(); };   // refreshes stock numbers
+    render();
+})();
 </script>
 {% endblock %}

@@ -1,164 +1,105 @@
 {% extends 'base.html' %}
-{% block title %}Customers — Noddy Store{% endblock %}
+{% from '_icons.html' import icon %}
+{% block title %}Customers — Noddy Store POS{% endblock %}
+{% block extra_css %}{% include '_components.html' %}{% endblock %}
+
 {% block content %}
+{% set ns = namespace(owed=0, debtors=0) %}
+{% for c in custs %}{% if c.debit_balance > 0 %}{% set ns.owed = ns.owed + c.debit_balance %}{% set ns.debtors = ns.debtors + 1 %}{% endif %}{% endfor %}
+
 <div class="page-header">
-    <div>
-        <h2>Customers</h2>
-        <p>Manage customers including debit accounts</p>
-    </div>
-    <button class="btn btn-primary"
-            onclick="document.getElementById('addModal').classList.add('show')">
-        + Add Customer
-    </button>
+    <div><h2>Customers</h2><p>Your customers and the money they owe you</p></div>
+    <button class="btn btn-primary" onclick="document.getElementById('addModal').classList.add('show')">Add customer</button>
 </div>
 
-<!-- Debit summary -->
-{% set debit_custs = custs|selectattr('debit_balance','gt',0)|list %}
-{% if debit_custs %}
-<div class="card" style="border-color:#f39c12;margin-bottom:14px;">
-    <div class="card-header">
-        <h3 style="color:#f39c12">⚠ {{ debit_custs|length }} customers have outstanding balances</h3>
-    </div>
-    <table>
-        <thead>
-            <tr><th>Customer</th><th>Phone</th><th>Balance Owed</th><th>Limit</th><th>Action</th></tr>
-        </thead>
-        <tbody>
-            {% for c in debit_custs %}
-            <tr>
-                <td><strong>{{ c.full_name }}</strong></td>
-                <td>{{ c.phone }}</td>
-                <td style="color:#e94560;font-weight:bold">
-                    TZS {{ "{:,.0f}".format(c.debit_balance) }}
-                </td>
-                <td style="color:#888">
-                    {% if c.debit_limit > 0 %}
-                    TZS {{ "{:,.0f}".format(c.debit_limit) }}
-                    {% else %}No limit{% endif %}
-                </td>
-                <td>
-                    <button class="btn btn-success btn-sm"
-                            onclick="openPay({{ c.id }},'{{ c.full_name }}',{{ c.debit_balance }})">
-                        Record Payment
-                    </button>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+<div class="kpi-grid three">
+    <div class="stat-card"><div class="stat-icon">{{ icon('users') }}</div>
+        <div class="stat-info"><div class="number">{{ custs|length }}</div><div class="label">Customers</div></div></div>
+    <div class="stat-card"><div class="stat-icon">{{ icon('card') }}</div>
+        <div class="stat-info">
+            <div class="number">{{ ns.debtors }}</div><div class="label">Customers who owe</div>
+            {% if ns.debtors > 0 %}<span class="chip down">Follow up</span>{% endif %}
+        </div></div>
+    <div class="stat-card"><div class="stat-icon">{{ icon('banknote') }}</div>
+        <div class="stat-info"><div class="number {{ 'neg' if ns.owed > 0 else '' }}">TZS {{ "{:,.0f}".format(ns.owed) }}</div><div class="label">Total owed to you</div></div></div>
 </div>
-{% endif %}
 
-<!-- All customers -->
+<div class="filter-bar">
+    <div style="flex:1;min-width:200px">
+        <span class="filter-label">Search</span>
+        <input type="text" id="cust-search" placeholder="Name, phone or email" style="width:100%">
+    </div>
+</div>
+
 <div class="card">
-    <div class="card-header">
-        <h3>All Customers ({{ custs|length }})</h3>
-    </div>
+    <div class="card-header"><h3>All customers</h3><span class="muted small">{{ custs|length }}</span></div>
     <table>
         <thead>
-            <tr><th>Name</th><th>Phone</th><th>Email</th><th>Branch</th><th>Debit Balance</th><th>Limit</th><th>Since</th></tr>
+            <tr><th>Name</th><th>Phone</th><th>Email</th><th>Branch</th><th>Balance owed</th><th>Credit limit</th><th>Since</th><th></th></tr>
         </thead>
-        <tbody>
+        <tbody id="cust-body">
             {% for c in custs %}
-            <tr>
+            <tr data-search="{{ (c.full_name ~ ' ' ~ (c.phone or '') ~ ' ' ~ (c.email or ''))|lower }}">
                 <td><strong>{{ c.full_name }}</strong></td>
-                <td>{{ c.phone or '—' }}</td>
-                <td style="color:#888">{{ c.email or '—' }}</td>
-                <td>{{ c.branch_name }}</td>
+                <td class="muted">{{ c.phone or '—' }}</td>
+                <td class="muted">{{ c.email or '—' }}</td>
+                <td>{{ c.branch_name or '—' }}</td>
+                <td>
+                    {% if c.debit_balance > 0 %}<strong class="neg">TZS {{ "{:,.0f}".format(c.debit_balance) }}</strong>
+                    {% else %}<span class="badge badge-success">Clear</span>{% endif %}
+                </td>
+                <td class="muted">{% if c.debit_limit > 0 %}TZS {{ "{:,.0f}".format(c.debit_limit) }}{% else %}No limit{% endif %}</td>
+                <td class="muted">{{ c.created_at[:10] if c.created_at else '—' }}</td>
                 <td>
                     {% if c.debit_balance > 0 %}
-                    <span class="badge badge-danger">
-                        TZS {{ "{:,.0f}".format(c.debit_balance) }}
-                    </span>
-                    {% else %}
-                    <span class="badge badge-success">Clear</span>
+                    <button class="btn btn-secondary btn-sm"
+                            onclick='openPay({{ c.id }}, {{ c.full_name|tojson }}, {{ c.debit_balance }})'>Record Payment</button>
                     {% endif %}
                 </td>
-                <td style="color:#888">
-                    {% if c.debit_limit > 0 %}
-                    TZS {{ "{:,.0f}".format(c.debit_limit) }}
-                    {% else %}—{% endif %}
-                </td>
-                <td style="color:#888">{{ c.created_at[:10] }}</td>
             </tr>
+            {% else %}
+            <tr><td colspan="8" class="empty">No customers yet</td></tr>
             {% endfor %}
-            {% if not custs %}
-            <tr>
-                <td colspan="7" style="text-align:center;color:#555;padding:24px">
-                    No customers yet
-                </td>
-            </tr>
-            {% endif %}
         </tbody>
     </table>
 </div>
 
-<!-- Add Customer Modal -->
 <div class="modal-overlay" id="addModal">
     <div class="modal">
-        <h2>Add Customer</h2>
+        <h2>Add customer</h2>
         <form method="POST" action="/customers/add">
-            <div class="form-group">
-                <label>Full Name *</label>
-                <input type="text" name="full_name" required/>
-            </div>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group"><label>Full Name *</label><input type="text" name="full_name" required maxlength="120"></div>
             <div class="form-grid">
-                <div class="form-group">
-                    <label>Phone</label>
-                    <input type="text" name="phone" placeholder="+255700000000"/>
-                </div>
-                <div class="form-group">
-                    <label>Email</label>
-                    <input type="email" name="email"/>
-                </div>
+                <div class="form-group"><label>Phone</label><input type="tel" name="phone" maxlength="40" placeholder="+255700000000"></div>
+                <div class="form-group"><label>Email</label><input type="email" name="email" maxlength="120"></div>
             </div>
-            <div class="form-group">
-                <label>Address</label>
-                <input type="text" name="address"/>
-            </div>
+            <div class="form-group"><label>Address</label><input type="text" name="address" maxlength="255"></div>
             <div class="form-grid">
-                <div class="form-group">
-                    <label>Debit Limit (TZS) — 0 = unlimited</label>
-                    <input type="number" name="debit_limit" value="0" step="1000"/>
-                </div>
-                <div class="form-group">
-                    <label>Branch *</label>
-                    <select name="branch_id">
-                        {% for b in branches %}
-                        <option value="{{ b.id }}"
-                            {% if b.id==session.branch_id %}selected{% endif %}>
-                            {{ b.name }}
-                        </option>
-                        {% endfor %}
-                    </select>
-                </div>
+                <div class="form-group"><label>Credit limit (TZS) — 0 = no limit</label><input type="number" name="debit_limit" value="0" min="0" step="any"></div>
+                <div class="form-group"><label>Branch *</label>
+                    <select name="branch_id" required>
+                        {% for b in branches %}<option value="{{ b.id }}" {% if b.id == session.branch_id %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+                    </select></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary"
-                    onclick="document.getElementById('addModal').classList.remove('show')">
-                    Cancel
-                </button>
-                <button type="submit" class="btn btn-primary">Add Customer</button>
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('addModal').classList.remove('show')">Cancel</button>
+                <button type="submit" class="btn btn-primary">Add customer</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Payment Modal -->
 <div class="modal-overlay" id="payModal">
     <div class="modal">
         <h2>Record Payment</h2>
-        <p id="pay-customer-name" style="color:#888;margin-bottom:16px;font-size:0.85rem;"></p>
+        <p id="pay-name" class="muted small" style="margin-bottom:14px"></p>
         <form method="POST" id="payForm">
-            <div class="form-group">
-                <label>Amount Paid (TZS) *</label>
-                <input type="number" name="amount" required step="100" id="pay-amount"/>
-            </div>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group"><label>Amount paid (TZS) *</label>
+                <input type="number" name="amount" id="pay-amount" required min="1" step="any"></div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary"
-                    onclick="document.getElementById('payModal').classList.remove('show')">
-                    Cancel
-                </button>
+                <button type="button" class="btn btn-secondary" onclick="document.getElementById('payModal').classList.remove('show')">Cancel</button>
                 <button type="submit" class="btn btn-primary">Record Payment</button>
             </div>
         </form>
@@ -169,11 +110,16 @@
 {% block extra_js %}
 <script>
 function openPay(id, name, balance) {
-    document.getElementById('payForm').action = `/customers/pay/${id}`;
-    document.getElementById('pay-customer-name').textContent =
-        `${name} — Outstanding: TZS ${balance.toLocaleString()}`;
-    document.getElementById('pay-amount').max = balance;
+    document.getElementById('payForm').action = '/customers/pay/' + id;
+    document.getElementById('pay-name').textContent = name + ' — owes TZS ' + Number(balance).toLocaleString();
+    var a = document.getElementById('pay-amount'); a.max = balance; a.value = '';
     document.getElementById('payModal').classList.add('show');
 }
+document.getElementById('cust-search').addEventListener('input', function () {
+    var q = this.value.trim().toLowerCase();
+    document.querySelectorAll('#cust-body tr[data-search]').forEach(function (tr) {
+        tr.style.display = !q || tr.dataset.search.indexOf(q) > -1 ? '' : 'none';
+    });
+});
 </script>
 {% endblock %}

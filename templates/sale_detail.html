@@ -1,64 +1,55 @@
 {% extends 'base.html' %}
-{% block title %}Sale Detail — Noddy Store{% endblock %}
+{% block title %}Sale — Noddy Store POS{% endblock %}
+{% block extra_css %}
+<style>
+.receipt{background:#fff;color:#111;padding:20px;border-radius:8px;font-family:'Courier New',monospace;font-size:.85rem;max-width:380px;margin:0 auto;}
+.receipt h2{text-align:center;font-size:1.1rem;color:#111;margin-bottom:4px;word-break:break-word;}
+.receipt .r-sub{text-align:center;font-size:.76rem;color:#555;margin-bottom:6px;}
+.receipt hr{border:none;border-top:1px dashed #999;margin:9px 0;}
+.receipt .r-row{display:flex;justify-content:space-between;gap:10px;margin-bottom:3px;}
+.receipt .r-total{font-weight:700;font-size:1rem;}
+.receipt .r-thanks{text-align:center;margin-top:8px;font-size:.78rem;color:#444;}
+.receipt .r-note{font-size:.78rem;color:#444;word-break:break-word;}
+@media print{
+    @page{margin:5mm;}
+    body *{visibility:hidden !important;}
+    #printable,#printable *{visibility:visible !important;}
+    #printable{position:absolute !important;left:0;top:0;width:76mm;max-width:76mm;border-radius:0;}
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="page-header">
-    <div>
-        <h2>Sale Details</h2>
-        <p>Receipt: {{ sale.receipt_no }}</p>
-    </div>
+    <div><h2>Sale details</h2><p>Receipt {{ sale.receipt_no }}</p></div>
     <div style="display:flex;gap:8px;">
-        <button onclick="window.print()" class="btn btn-secondary">Print Receipt</button>
+        <button type="button" class="btn btn-primary" onclick="window.print()">Print receipt</button>
         <a href="/sales" class="btn btn-secondary">← Back</a>
     </div>
 </div>
 
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
-    <div class="card">
-        <div class="card-header"><h3>Transaction Info</h3></div>
-        <table>
-            <tr><td style="color:#888">Receipt No</td><td style="color:#f39c12;font-weight:bold">{{ sale.receipt_no }}</td></tr>
-            <tr><td style="color:#888">Date/Time</td><td>{{ sale.created_at }}</td></tr>
-            <tr><td style="color:#888">Cashier</td><td>{{ sale.cashier }}</td></tr>
-            <tr><td style="color:#888">Branch</td><td>{{ sale.branch_name }}</td></tr>
-            <tr><td style="color:#888">Customer</td><td>{{ sale.customer_name or 'Walk-in' }}</td></tr>
-            <tr><td style="color:#888">Payment</td>
-                <td>
-                    <span class="badge badge-{% if sale.payment_type=='cash' %}success{% elif sale.payment_type=='card' %}info{% else %}warning{% endif %}">
-                        {{ sale.payment_type|upper }}
-                    </span>
-                </td>
-            </tr>
-            <tr><td style="color:#888">Total</td><td style="font-weight:bold;color:#f39c12">TZS {{ "{:,.0f}".format(sale.total_amount) }}</td></tr>
-            {% if sale.payment_type == 'cash' %}
-            <tr><td style="color:#888">Paid</td><td>TZS {{ "{:,.0f}".format(sale.paid_amount) }}</td></tr>
-            <tr><td style="color:#888">Change</td><td style="color:#00ff88">TZS {{ "{:,.0f}".format(sale.change_amount) }}</td></tr>
-            {% endif %}
-        </table>
-    </div>
-
-    <div class="card">
-        <div class="card-header"><h3>Items Sold</h3></div>
-        <table>
-            <thead>
-                <tr><th>Product</th><th>Qty</th><th>Unit Price</th><th>Total</th></tr>
-            </thead>
-            <tbody>
-                {% for item in items %}
-                <tr>
-                    <td>{{ item.product_name }}</td>
-                    <td>{{ item.quantity }} {{ item.unit }}</td>
-                    <td>TZS {{ "{:,.0f}".format(item.unit_price) }}</td>
-                    <td style="color:#f39c12">TZS {{ "{:,.0f}".format(item.total_price) }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-            <tfoot>
-                <tr>
-                    <td colspan="3" style="text-align:right;font-weight:bold;padding:10px 14px;color:#888">TOTAL</td>
-                    <td style="font-weight:bold;color:#f39c12;padding:10px 14px">TZS {{ "{:,.0f}".format(sale.total_amount) }}</td>
-                </tr>
-            </tfoot>
-        </table>
-    </div>
+<div class="receipt" id="printable">
+    <h2>{{ session.business_name }}</h2>
+    <div class="r-sub">{{ sale.branch_name or '' }}{% if sale.branch_name %} · {% endif %}{{ sale.created_at }}</div>
+    <hr>
+    <div class="r-row"><span>Receipt</span><span>{{ sale.receipt_no }}</span></div>
+    <div class="r-row"><span>Cashier</span><span>{{ sale.cashier or '—' }}</span></div>
+    {% if sale.customer_name %}<div class="r-row"><span>Customer</span><span>{{ sale.customer_name }}</span></div>{% endif %}
+    <hr>
+    {% for i in items %}
+    <div class="r-row"><span>{{ i.product_name }} x{{ i.quantity }}</span><span>TZS {{ "{:,.0f}".format(i.total_price) }}</span></div>
+    {% endfor %}
+    <hr>
+    <div class="r-row r-total"><span>TOTAL</span><span>TZS {{ "{:,.0f}".format(sale.total_amount) }}</span></div>
+    <div class="r-row"><span>Payment</span><span>{{ sale.payment_type|upper }}</span></div>
+    {% if sale.payment_type == 'cash' %}
+    <div class="r-row"><span>Paid</span><span>TZS {{ "{:,.0f}".format(sale.paid_amount) }}</span></div>
+    <div class="r-row"><span>Change</span><span>TZS {{ "{:,.0f}".format(sale.change_amount) }}</span></div>
+    {% elif sale.payment_type == 'credit' %}
+    <div class="r-row"><span>On credit</span><span>TZS {{ "{:,.0f}".format(sale.total_amount) }}</span></div>
+    {% endif %}
+    {% if sale.notes %}<hr><div class="r-note">Note: {{ sale.notes }}</div>{% endif %}
+    <hr>
+    <div class="r-thanks">Thank you for shopping!</div>
 </div>
 {% endblock %}

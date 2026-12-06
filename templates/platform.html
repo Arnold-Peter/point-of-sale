@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon %}
+{% block title %}Platform — Noddy Store POS{% endblock %}
+{% block extra_css %}{% include '_components.html' %}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div><h2>Platform</h2><p>Every account on Noddy Store POS · {{ biz.new7 }} new in the last 7 days</p></div>
+</div>
+<div class="kpi-grid six">
+  <div class="stat-card"><div class="stat-icon">{{ icon('building', 16) }}</div>
+    <div class="stat-info"><div class="number">{{ biz.total }}</div><div class="label">Accounts created</div></div></div>
+  <div class="stat-card"><div class="stat-icon">{{ icon('shield', 16) }}</div>
+    <div class="stat-info"><div class="number">{{ biz.active }}</div><div class="label">Active</div></div></div>
+  <div class="stat-card"><div class="stat-icon">{{ icon('calendar', 16) }}</div>
+    <div class="stat-info"><div class="number">{{ biz.pending }}</div><div class="label">Awaiting email</div></div></div>
+  <div class="stat-card"><div class="stat-icon">{{ icon('alert', 16) }}</div>
+    <div class="stat-info"><div class="number">{{ biz.suspended }}</div><div class="label">Suspended</div></div></div>
+  <div class="stat-card"><div class="stat-icon">{{ icon('users', 16) }}</div>
+    <div class="stat-info"><div class="number">{{ usr.live }}</div><div class="label">Users (of {{ usr.total }})</div></div></div>
+  <div class="stat-card"><div class="stat-icon"><span class="dot" style="width:10px;height:10px;display:inline-block"></span></div>
+    <div class="stat-info"><div class="number">{{ online }}</div><div class="label">Using it now</div></div></div>
+</div>
+<div class="card">
+  <div class="card-header"><h3>All accounts</h3><span class="muted small">{{ rows|length }} accounts</span></div>
+  <table>
+    <thead><tr><th>Business</th><th>Owner</th><th>Email</th><th>Phone</th><th>Branches</th><th>Users</th>
+      <th>Online</th><th>Last active</th><th>Created</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for b in rows %}
+      <tr>
+        <td><strong>{{ b.name }}</strong></td>
+        <td>{{ b.owner_name or '—' }}</td>
+        <td class="muted">{{ b.email or '—' }}</td>
+        <td class="muted">{{ b.phone or '—' }}</td>
+        <td>{{ b.branches_count }}</td><td>{{ b.users_count }}</td><td>{{ b.online_now }}</td>
+        <td class="muted">{{ b.last_active[:16] if b.last_active else '—' }}</td>
+        <td class="muted">{{ b.created_at[:10] }}</td>
+        <td><span class="badge {% if b.status == 'active' %}badge-success{% elif b.status == 'suspended' %}badge-danger{% else %}badge-info{% endif %}">{{ b.status }}</span></td>
+        <td style="white-space:nowrap">
+          <form method="POST" action="/platform/switch/{{ b.id }}" style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-secondary btn-sm">Open</button></form>
+          {% if b.id != session.home_business_id and b.status != 'pending' %}
+          <form method="POST" action="/platform/status/{{ b.id }}" style="display:inline"
+                onsubmit="return confirm('{{ 'Suspend' if b.status == 'active' else 'Activate' }} this account?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="{{ 'suspend' if b.status == 'active' else 'activate' }}">
+            <button class="btn {{ 'btn-danger' if b.status == 'active' else 'btn-secondary' }} btn-sm">
+              {{ 'Suspend' if b.status == 'active' else 'Activate' }}</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
