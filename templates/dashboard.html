@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from '_icons.html' import icon %}
-{% block title %}Dashboard — Noddy Store{% endblock %}
+{% block title %}Dashboard — Noddy Store POS{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -15,7 +15,6 @@
     .chip{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;font-size:.7rem;font-weight:600;}
     .chip.up{background:rgba(34,197,94,.12);color:var(--success);}
     .chip.down{background:rgba(239,68,68,.12);color:var(--danger);}
-
     .pl-strip{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
     .pl-cell{padding:16px;border-right:1px solid var(--border);}
     .pl-cell:last-child{border-right:none;}
@@ -24,7 +23,6 @@
     .pl-value.pos{color:var(--success);}
     .pl-value.neg{color:var(--danger);}
     .pl-sub{font-size:.7rem;color:var(--text-3);margin-top:3px;}
-
     .alert-card{border-color:rgba(251,191,36,.45);}
     .warn-ico{color:var(--warning);display:inline-flex;vertical-align:-3px;margin-right:6px;}
     .stock-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;}
@@ -34,7 +32,6 @@
     .stock-meta{font-size:.75rem;color:var(--text-2);margin-top:2px;}
     .stock-qty{font-size:.78rem;color:var(--text-2);margin-top:6px;}
     .stock-qty b{color:var(--text);}
-
     .two-col{display:grid;grid-template-columns:2fr 1fr;gap:16px;}
     .branch-row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);font-size:.83rem;}
     .branch-row:last-child{border-bottom:none;}
@@ -42,16 +39,13 @@
     .badge-credit{background:rgba(251,191,36,.12);color:var(--warning);}
     .empty{text-align:center;color:var(--text-2);padding:24px;}
     .empty a{color:var(--text);text-decoration:underline;}
-
     @media (max-width:900px){
         .kpi-grid,.kpi-grid.six{grid-template-columns:repeat(2,1fr);}
         .pl-strip{grid-template-columns:repeat(2,1fr);}
         .pl-cell{border-bottom:1px solid var(--border);}
         .two-col{grid-template-columns:1fr;}
     }
-    @media (max-width:600px){
-        .kpi-grid,.kpi-grid.six,.pl-strip{grid-template-columns:1fr;}
-    }
+    @media (max-width:600px){ .kpi-grid,.kpi-grid.six,.pl-strip{grid-template-columns:1fr;} }
 </style>
 {% endblock %}
 
@@ -60,16 +54,15 @@
 
 <div class="page-header">
     <div>
-        <h2>Dashboard Overview</h2>
-        <p>Welcome back, <strong style="color:var(--text)">{{ session.full_name }}</strong> · {{ session.branch_name }} · {{ today }}</p>
+        <h2>{{ session.business_name }}</h2>
+        <p><span>Dashboard overview</span> · <span>Welcome back,</span> <strong style="color:var(--text)">{{ session.full_name }}</strong> · {{ today }}</p>
     </div>
     <div class="header-actions">
         <span class="clock" id="clock"></span>
-        <a href="/pos" class="btn btn-primary">{{ icon('plus', 16) }}New Sale</a>
+        <a href="/pos" class="btn btn-primary">{{ icon('plus', 16) }}<span>New Sale</span></a>
     </div>
 </div>
 
-<!-- Main KPIs -->
 <div class="kpi-grid">
     <div class="stat-card">
         <div class="stat-icon">{{ icon('banknote') }}</div>
@@ -77,71 +70,42 @@
             <div class="number">TZS {{ "{:,.0f}".format(revenue_today) }}</div>
             <div class="label">Today's Revenue</div>
             {% if rev_change is defined and rev_change is not none and rev_change != 0 %}
-            <span class="chip {{ 'up' if rev_change > 0 else 'down' }}">
-                {{ '▲' if rev_change > 0 else '▼' }} {{ '%.0f'|format(rev_change|abs) }}% vs yesterday
-            </span>
+            <span class="chip {{ 'up' if rev_change > 0 else 'down' }}">{{ '▲' if rev_change > 0 else '▼' }} {{ '%.0f'|format(rev_change|abs) }}% vs yesterday</span>
             {% endif %}
         </div>
     </div>
     <div class="stat-card">
         <div class="stat-icon">{{ icon('trending') }}</div>
-        <div class="stat-info">
-            <div class="number">TZS {{ "{:,.0f}".format(gross_today) }}</div>
-            <div class="label">Gross Profit Today</div>
-        </div>
+        <div class="stat-info"><div class="number">TZS {{ "{:,.0f}".format(gross_today) }}</div><div class="label">Gross Profit Today</div></div>
     </div>
     <div class="stat-card">
         <div class="stat-icon">{{ icon('wallet') }}</div>
-        <div class="stat-info">
-            <div class="number">TZS {{ "{:,.0f}".format(expenses_today) }}</div>
-            <div class="label">Expenses Today</div>
-        </div>
+        <div class="stat-info"><div class="number">TZS {{ "{:,.0f}".format(expenses_today) }}</div><div class="label">Expenses Today</div></div>
     </div>
     <div class="stat-card {{ 'edge-pos' if np == 'pos' else ('edge-neg' if np == 'neg' else '') }}">
         <div class="stat-icon">{{ icon('dollar') }}</div>
-        <div class="stat-info">
-            <div class="number {{ np }}">TZS {{ "{:,.0f}".format(net_today) }}</div>
-            <div class="label">Net Profit Today</div>
-        </div>
+        <div class="stat-info"><div class="number {{ np }}">TZS {{ "{:,.0f}".format(net_today) }}</div><div class="label">Net Profit Today</div></div>
     </div>
 </div>
 
-<!-- Secondary KPIs -->
 <div class="kpi-grid six">
-    <div class="stat-card">
-        <div class="stat-icon">{{ icon('receipt', 16) }}</div>
-        <div class="stat-info"><div class="number">{{ txns_today }}</div><div class="label">Transactions</div></div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon">{{ icon('package', 16) }}</div>
-        <div class="stat-info"><div class="number">{{ total_products }}</div><div class="label">Products</div></div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon">{{ icon('users', 16) }}</div>
-        <div class="stat-info"><div class="number">{{ total_customers }}</div><div class="label">Customers</div></div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon">{{ icon('user', 16) }}</div>
-        <div class="stat-info"><div class="number">{{ total_staff }}</div><div class="label">Staff</div></div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon">{{ icon('card', 16) }}</div>
+    <div class="stat-card"><div class="stat-icon">{{ icon('receipt', 16) }}</div>
+        <div class="stat-info"><div class="number">{{ txns_today }}</div><div class="label">Transactions</div></div></div>
+    <div class="stat-card"><div class="stat-icon">{{ icon('package', 16) }}</div>
+        <div class="stat-info"><div class="number">{{ total_products }}</div><div class="label">Products</div></div></div>
+    <div class="stat-card"><div class="stat-icon">{{ icon('users', 16) }}</div>
+        <div class="stat-info"><div class="number">{{ total_customers }}</div><div class="label">Customers</div></div></div>
+    <div class="stat-card"><div class="stat-icon">{{ icon('user', 16) }}</div>
+        <div class="stat-info"><div class="number">{{ total_staff }}</div><div class="label">Staff</div></div></div>
+    <div class="stat-card"><div class="stat-icon">{{ icon('card', 16) }}</div>
         <div class="stat-info">
-            <div class="number">{{ debit_customers }}</div>
-            <div class="label">Debtors</div>
+            <div class="number">{{ debit_customers }}</div><div class="label">Debtors</div>
             {% if debit_customers > 0 %}<span class="chip down">Follow up</span>{% endif %}
-        </div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon">{{ icon('phone', 16) }}</div>
-        <div class="stat-info">
-            <div class="number">TZS {{ "{:,.0f}".format(mm_today.total) }}</div>
-            <div class="label">Mobile Money Today</div>
-        </div>
-    </div>
+        </div></div>
+    <div class="stat-card"><div class="stat-icon">{{ icon('phone', 16) }}</div>
+        <div class="stat-info"><div class="number">TZS {{ "{:,.0f}".format(mm_today.total) }}</div><div class="label">Mobile Money Today</div></div></div>
 </div>
 
-<!-- Profit & Loss: one neutral strip, only net profit is coloured -->
 <div class="card">
     <div class="card-header">
         <h3>Today's Profit &amp; Loss — {{ today }}</h3>
@@ -152,22 +116,17 @@
         <div class="pl-cell">
             <div class="pl-label">{{ label }}</div>
             <div class="pl-value">TZS {{ "{:,.0f}".format(value) }}</div>
-            {% if revenue_today > 0 and label != 'Revenue' %}
-            <div class="pl-sub">{{ "{:.1f}".format(value / revenue_today * 100) }}% of revenue</div>
-            {% endif %}
+            {% if revenue_today > 0 and label != 'Revenue' %}<div class="pl-sub">{{ "{:.1f}".format(value / revenue_today * 100) }}% of revenue</div>{% endif %}
         </div>
         {% endfor %}
         <div class="pl-cell">
             <div class="pl-label">Net profit</div>
             <div class="pl-value {{ np }}">TZS {{ "{:,.0f}".format(net_today) }}</div>
-            {% if revenue_today > 0 %}
-            <div class="pl-sub">{{ "{:.1f}".format(net_today / revenue_today * 100) }}% of revenue</div>
-            {% endif %}
+            {% if revenue_today > 0 %}<div class="pl-sub">{{ "{:.1f}".format(net_today / revenue_today * 100) }}% of revenue</div>{% endif %}
         </div>
     </div>
 </div>
 
-<!-- Low stock: names the products. Out of stock = red, running low = yellow -->
 {% if low_stock_items %}
 <div class="card alert-card">
     <div class="card-header">
@@ -179,10 +138,8 @@
         <div class="stock-item {{ 'out' if p.stock_qty <= 0 else '' }}">
             <div class="stock-name">{{ p.name }}</div>
             <div class="stock-meta">{{ p.cat_name or 'Uncategorised' }} · {{ p.branch_name }}</div>
-            <div class="stock-qty">
-                <b>{{ p.stock_qty }} {{ p.unit }}</b> left · min {{ p.min_stock }}
-                {% if p.stock_qty <= 0 %}<span class="badge badge-danger">Out of stock</span>{% endif %}
-            </div>
+            <div class="stock-qty"><b>{{ p.stock_qty }} {{ p.unit }}</b> left · min {{ p.min_stock }}
+                {% if p.stock_qty <= 0 %}<span class="badge badge-danger">Out of stock</span>{% endif %}</div>
         </div>
         {% endfor %}
     </div>
@@ -195,39 +152,25 @@
         <canvas id="salesChart" height="120"></canvas>
     </div>
     <div class="card">
-        <div class="card-header">
-            <h3>Branches</h3>
-            <a href="/branch/overview" class="btn btn-secondary btn-sm">Overview</a>
-        </div>
-        {% for b in branches %}
-        <div class="branch-row"><span>{{ b.name }}</span><span>{{ b.location }}</span></div>
-        {% endfor %}
+        <div class="card-header"><h3>Branches</h3><a href="/branch/overview" class="btn btn-secondary btn-sm">Overview</a></div>
+        {% for b in branches %}<div class="branch-row"><span>{{ b.name }}</span><span>{{ b.location }}</span></div>{% endfor %}
     </div>
 </div>
 
 <div class="card">
-    <div class="card-header">
-        <h3>Recent sales</h3>
-        <a href="/sales" class="btn btn-secondary btn-sm">View all</a>
-    </div>
+    <div class="card-header"><h3>Recent sales</h3><a href="/sales" class="btn btn-secondary btn-sm">View all</a></div>
     <table>
-        <thead>
-            <tr><th>Receipt</th><th>Cashier</th><th>Branch</th><th>Amount</th><th>Payment</th><th>Time</th></tr>
-        </thead>
+        <thead><tr><th>Receipt</th><th>Cashier</th><th>Branch</th><th>Amount</th><th>Payment</th><th>Time</th></tr></thead>
         <tbody>
             {% for s in recent_sales %}
             <tr>
-                <td>{{ s.receipt_no }}</td>
-                <td>{{ s.cashier }}</td>
-                <td>{{ s.branch_name }}</td>
+                <td>{{ s.receipt_no }}</td><td>{{ s.cashier }}</td><td>{{ s.branch_name }}</td>
                 <td><strong>TZS {{ "{:,.0f}".format(s.total_amount) }}</strong></td>
-                <td>
-                    <span class="badge {% if s.payment_type == 'credit' %}badge-credit{% else %}badge-info{% endif %}">{{ s.payment_type }}</span>
-                </td>
+                <td><span class="badge {% if s.payment_type == 'credit' %}badge-credit{% else %}badge-info{% endif %}">{{ s.payment_type }}</span></td>
                 <td style="color:var(--text-2)">{{ s.created_at[11:16] }}</td>
             </tr>
             {% else %}
-            <tr><td colspan="6" class="empty">No sales yet — <a href="/pos">make your first sale</a></td></tr>
+            <tr><td colspan="6" class="empty"><span>No sales yet —</span> <a href="/pos">make your first sale</a></td></tr>
             {% endfor %}
         </tbody>
     </table>
@@ -239,26 +182,15 @@
 <script>
 function tick() { document.getElementById('clock').textContent = new Date().toLocaleString(); }
 setInterval(tick, 1000); tick();
-
 fetch('/api/stats').then(function (r) { return r.json(); }).then(function (data) {
     new Chart(document.getElementById('salesChart'), {
         type: 'bar',
         data: {
             labels: data.sales_week.map(function (d) { return d.day.slice(5); }),
-            datasets: [{
-                data: data.sales_week.map(function (d) { return d.total; }),
-                backgroundColor: '#60A5FA', borderRadius: 6,
-                maxBarThickness: 44, barPercentage: 0.7, categoryPercentage: 0.7
-            }]
+            datasets: [{ data: data.sales_week.map(function (d) { return d.total; }), backgroundColor: '#60A5FA' }]
         },
-        options: {
-            responsive: true,
-            plugins: { legend: { display: false } },
-            scales: {
-                x: { grid: { display: false }, ticks: { color: '#6B7590' } },
-                y: { grid: { color: '#26304D' }, ticks: { color: '#6B7590' }, beginAtZero: true }
-            }
-        }
+        options: { responsive: true, plugins: { legend: { display: false } },
+                   scales: { x: { grid: { display: false } }, y: { beginAtZero: true } } }
     });
 });
 </script>
