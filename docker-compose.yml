@@ -1,0 +1,53 @@
+# Local shop: docker compose up --build
+# Then open http://localhost:5001
+# Change the passwords before this is reachable from anywhere but your own machine.
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-noddy_store}
+      MYSQL_USER: ${MYSQL_USER:-noddy}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-noddy}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-noddy-root}
+      TZ: Africa/Dar_es_Salaam
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+03:00
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  web:
+    build: .
+    restart: unless-stopped
+    environment:
+      MYSQL_HOST: db
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-noddy_store}
+      MYSQL_USER: ${MYSQL_USER:-noddy}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-noddy}
+      SECRET_KEY: ${SECRET_KEY:-change-me-before-any-real-shop}
+      PORT: "5001"
+      TZ: Africa/Dar_es_Salaam
+      MAIL_FROM_NAME: Noddy Store POS
+    ports:
+      - "5001:5001"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5001/login', timeout=5)"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+volumes:
+  db_data:

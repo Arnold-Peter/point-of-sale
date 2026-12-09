@@ -1,0 +1,28 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local databases (MySQL data lives in Docker, not in the repo)
+*.db
+*.sqlite
+*.sqlite3
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
+
+# Logs
+*.log

@@ -12,6 +12,7 @@ import config
 
 _lock = threading.Lock()
 _hits = defaultdict(deque)
+_rate_warned = False
 BAD_CHARS = re.compile(r'[<>]')
 EMAIL_RE = re.compile(r'^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$')
 COMMON = {'password', '12345678', '123456789', 'qwerty123', 'admin123', 'password1',
@@ -23,28 +24,77 @@ def _prune(q, now, seconds):
         q.popleft()
 
 
+def _rate_conn():
+    from database import get_db
+    return get_db()
+
+
+def _rate_count(key, seconds, insert):
+    """Sliding window stored in MySQL so a restart does not clear login limits."""
+    now = time.time()
+    key = (key or '')[:190]
+    c = _rate_conn()
+    try:
+        c.execute('DELETE FROM rate_hits WHERE bucket=? AND hit_at < ?', (key, now - seconds))
+        if int(now) % 40 == 0:
+            c.execute('DELETE FROM rate_hits WHERE hit_at < ?', (now - 86400,))
+        if insert:
+            c.execute('INSERT INTO rate_hits (bucket, hit_at) VALUES (?,?)', (key, now))
+        n = c.execute('SELECT COUNT(*) AS n FROM rate_hits WHERE bucket=? AND hit_at>=?',
+                      (key, now - seconds)).fetchone()[0]
+        c.commit()
+        return int(n)
+    finally:
+        c.close()
+
+
+def _warn_rate(exc):
+    global _rate_warned
+    if not _rate_warned:
+        _rate_warned = True
+        print(f'WARNING: rate limits are in memory because the database write failed ({exc}).')
+
+
 def rate_hit(key, limit, seconds):
     """Record an attempt. Returns False once the limit is passed."""
-    now = time.time()
-    with _lock:
-        if len(_hits) > 20000:
-            for k in [k for k, q in _hits.items() if not q or now - q[-1] > 3600]:
-                _hits.pop(k, None)
-        q = _hits[key]
-        _prune(q, now, seconds)
-        q.append(now)
-        return len(q) <= limit
+    try:
+        return _rate_count(key, seconds, True) <= limit
+    except Exception as exc:
+        _warn_rate(exc)
+        now = time.time()
+        with _lock:
+            if len(_hits) > 20000:
+                for k in [k for k, q in _hits.items() if not q or now - q[-1] > 3600]:
+                    _hits.pop(k, None)
+            q = _hits[key]
+            _prune(q, now, seconds)
+            q.append(now)
+            return len(q) <= limit
 
 
 def rate_over(key, limit, seconds):
-    now = time.time()
-    with _lock:
-        q = _hits[key]
-        _prune(q, now, seconds)
-        return len(q) >= limit
+    try:
+        return _rate_count(key, seconds, False) >= limit
+    except Exception as exc:
+        _warn_rate(exc)
+        now = time.time()
+        with _lock:
+            q = _hits[key]
+            _prune(q, now, seconds)
+            return len(q) >= limit
 
 
 def rate_clear(key):
+    key = (key or '')[:190]
+    try:
+        c = _rate_conn()
+        try:
+            c.execute('DELETE FROM rate_hits WHERE bucket=?', (key,))
+            c.commit()
+        finally:
+            c.close()
+    except Exception as exc:
+        _warn_rate(exc)
     with _lock:
         _hits.pop(key, None)
 

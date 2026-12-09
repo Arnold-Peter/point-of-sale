@@ -8,6 +8,7 @@ import pymysql.cursors
 from flask import g, has_app_context
 
 import config
+from money import money
 
 T = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
 
@@ -23,8 +24,7 @@ class Row(dict):
 def _clean(value):
     """Convert MySQL types into plain Python values the templates expect."""
     if isinstance(value, decimal.Decimal):
-        f = float(value)
-        return int(f) if f.is_integer() else f
+        return money(value)
     if isinstance(value, datetime.datetime):
         return value.strftime('%Y-%m-%d %H:%M:%S')
     if isinstance(value, datetime.date):
@@ -257,6 +257,9 @@ f"""CREATE TABLE IF NOT EXISTS sales (
     payment_type VARCHAR(20) DEFAULT 'cash',
     status VARCHAR(20) DEFAULT 'completed',
     notes TEXT NULL,
+    voided_at DATETIME NULL,
+    voided_by INT NULL,
+    void_reason VARCHAR(255) NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     KEY idx_sales_created (created_at),
     CONSTRAINT fk_sales_branch FOREIGN KEY (branch_id)
@@ -273,6 +276,7 @@ f"""CREATE TABLE IF NOT EXISTS sale_items (
     product_id INT NULL,
     quantity INT,
     unit_price DECIMAL(15,2),
+    unit_cost DECIMAL(15,2) NULL,
     total_price DECIMAL(15,2),
     CONSTRAINT fk_items_sale FOREIGN KEY (sale_id)
         REFERENCES sales(id) ON DELETE CASCADE,
@@ -367,20 +371,33 @@ def _ensure_index(conn, table, name, columns):
         conn.execute(f'ALTER TABLE `{table}` ADD INDEX `{name}` ({columns})')
 
 
+def _mysql_unavailable(e):
+    print("\nCould not connect to MySQL:", e)
+    print("Check that MySQL is running and that the MYSQL_* environment variables "
+          "have the right user, password and port.\n")
+    sys.exit(1)
+
+
 def init_db():
+    # A Docker MySQL user often cannot CREATE DATABASE. The server has already
+    # created it, so "access denied" here is fine as long as we can open it.
+    raw = None
     try:
         raw = _connect(with_db=False)
         raw.cursor().execute(
             f"CREATE DATABASE IF NOT EXISTS `{config.MYSQL_DATABASE}` "
             "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
         raw.commit()
-        raw.close()
+    except pymysql.err.OperationalError as e:
+        if not (e.args and e.args[0] in (1044, 1049)):
+            _mysql_unavailable(e)
+    finally:
+        if raw is not None:
+            raw.close()
+    try:
         conn = get_db()
     except pymysql.err.OperationalError as e:
-        print("\nCould not connect to MySQL:", e)
-        print("Check that MySQL is running and that config.py has the "
-              "right user, password and port.\n")
-        sys.exit(1)
+        _mysql_unavailable(e)
 
     for ddl in SCHEMA:
         conn.execute(ddl)

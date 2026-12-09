@@ -54,6 +54,11 @@ def run_migrations():
         action VARCHAR(40) NOT NULL, detail VARCHAR(255), ip VARCHAR(64),
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         KEY idx_audit_created (created_at)) {T}""")
+    c.execute(f"""CREATE TABLE IF NOT EXISTS rate_hits (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        bucket VARCHAR(190) NOT NULL,
+        hit_at DOUBLE NOT NULL,
+        KEY idx_rate_bucket (bucket, hit_at)) {T}""")
 
     _add_col(c, 'branches', 'business_id', 'INT NULL')
     _add_col(c, 'users', 'business_id', 'INT NULL')
@@ -64,6 +69,15 @@ def run_migrations():
     _add_idx(c, 'branches', 'idx_branches_business', 'business_id')
     _add_idx(c, 'users', 'idx_users_business', 'business_id')
     _add_idx(c, 'users', 'uq_users_email', 'email', unique=True)
+    _add_col(c, 'sales', 'voided_at', 'DATETIME NULL')
+    _add_col(c, 'sales', 'voided_by', 'INT NULL')
+    _add_col(c, 'sales', 'void_reason', 'VARCHAR(255) NULL')
+    # Freeze today's buying price onto old lines once, when the cost column first appears.
+    stamp_cost = not _col(c, 'sale_items', 'unit_cost')
+    _add_col(c, 'sale_items', 'unit_cost', 'DECIMAL(15,2) NULL')
+    if stamp_cost:
+        c.execute('''UPDATE sale_items si JOIN products p ON p.id=si.product_id
+                     SET si.unit_cost=p.buying_price WHERE si.unit_cost IS NULL''')
 
     # Your existing shop becomes business #1 and your admin becomes the super admin
     if c.execute('SELECT COUNT(*) FROM businesses').fetchone()[0] == 0:

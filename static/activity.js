@@ -1,6 +1,6 @@
 (function () {
-    var IDLE_MS      = 5 * 60 * 1000;   // keep the same as IDLE_SECONDS in app.py
-    var WARN_MS      = 4.5 * 60 * 1000;
+    var IDLE_MS      = 30 * 60 * 1000;  // keep the same as SESSION_IDLE_SECONDS in app.py
+    var WARN_MS      = IDLE_MS - 30 * 1000;
     var HEARTBEAT_MS = 60 * 1000;
     var ONLINE_MS    = 20 * 1000;
 

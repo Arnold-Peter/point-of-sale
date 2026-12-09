@@ -110,7 +110,17 @@
         'If that email has an account, we sent a 6-digit code to it.': 'Kama barua pepe hiyo ina akaunti, tumetuma msimbo wa tarakimu 6.',
         'The two passwords do not match.': 'Nenosiri mbili hazilingani.',
         'Enter a valid email address.': 'Weka barua pepe halali.',
-        'Too many attempts. Please wait 15 minutes and try again.': 'Majaribio mengi mno. Tafadhali subiri dakika 15 ujaribu tena.'
+        'Too many attempts. Please wait 15 minutes and try again.': 'Majaribio mengi mno. Tafadhali subiri dakika 15 ujaribu tena.',
+        'Void sale': 'Batilisha mauzo', 'Reason': 'Sababu', 'Voided': 'Yamebatilishwa', 'Completed': 'Yamekamilika',
+        'This sale was voided.': 'Mauzo haya yamebatilishwa.',
+        'Why is this sale being voided?': 'Kwa nini mauzo haya yanabatilishwa?',
+        'Void this sale and return the items to stock?': 'Batilisha mauzo haya na urudishe bidhaa stooni?',
+        '30 minutes without activity counts as signed out.': 'Dakika 30 bila shughuli inahesabiwa kama umetoka.',
+        'You were signed out after 30 minutes of inactivity. Please sign in again.': 'Umetolewa baada ya dakika 30 bila shughuli. Tafadhali ingia tena.',
+        'Sale voided. Stock has been returned.': 'Mauzo yamebatilishwa. Stoo imerudishwa.',
+        'Enter a short reason for voiding this sale.': 'Weka sababu fupi ya kubatilisha mauzo haya.',
+        'You cannot void this sale.': 'Huwezi kubatilisha mauzo haya.',
+        'This sale is already voided.': 'Mauzo haya yameshabatilishwa.'
     };
     var RULES = [
         [/^(\d+) records?$/, 'rekodi $1'], [/^(\d+) transactions?$/, 'miamala $1'],

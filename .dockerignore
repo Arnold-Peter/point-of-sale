@@ -1,0 +1,10 @@
+.git
+.venv
+venv
+__pycache__
+**/__pycache__
+*.pyc
+.env
+*.db
+.cursor
+agent-transcripts

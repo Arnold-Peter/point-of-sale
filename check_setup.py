@@ -54,7 +54,7 @@ marks = [('app.py', 'def gate(', 'new app.py (security gate)'),
          ('templates/base.html', 'csrf-token', 'base.html with security token'),
          ('templates/base.html', 'prefs.js', 'base.html with theme/language'),
          ('templates/pos.html', 'r-business', 'pos.html with business receipt'),
-         ('static/activity.js', 'online-badge', 'activity.js (v4)')]
+         ('static/activity.js', '30 * 60 * 1000', 'activity.js (30 minute idle)')]
 for path, text, label in marks:
     say(text in read(path), label)
 

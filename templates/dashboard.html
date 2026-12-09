@@ -166,7 +166,7 @@
             <tr>
                 <td>{{ s.receipt_no }}</td><td>{{ s.cashier }}</td><td>{{ s.branch_name }}</td>
                 <td><strong>TZS {{ "{:,.0f}".format(s.total_amount) }}</strong></td>
-                <td><span class="badge {% if s.payment_type == 'credit' %}badge-credit{% else %}badge-info{% endif %}">{{ s.payment_type }}</span></td>
+                <td>{% if s.status|default('completed') == 'void' %}<span class="badge badge-danger">void</span>{% else %}<span class="badge {% if s.payment_type == 'credit' %}badge-credit{% else %}badge-info{% endif %}">{{ s.payment_type }}</span>{% endif %}</td>
                 <td style="color:var(--text-2)">{{ s.created_at[11:16] }}</td>
             </tr>
             {% else %}
