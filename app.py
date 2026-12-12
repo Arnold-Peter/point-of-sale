@@ -1,3 +1,4 @@
+import hashlib
 import io
 import os
 import random
@@ -8,13 +9,10 @@ import time
 import hmac
 import datetime as dt
 from datetime import datetime as _datetime, timezone, timedelta
-from decimal import Decimal
 from urllib.parse import urlparse
 
-import pymysql
 from flask import (Flask, render_template, request, redirect, url_for, session,
                    jsonify, flash, send_file, g)
-from flask.json.provider import DefaultJSONProvider
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 import config
@@ -25,18 +23,8 @@ from security import (rate_hit, rate_over, rate_clear, client_ip, password_probl
                       valid_email, normalize_phone, clean_text, new_code, code_hash,
                       security_headers, BAD_CHARS)
 from mailer import send_email, code_email
-from money import money
 
 EAT = timezone(timedelta(hours=3))          # Tanzania time
-
-
-class AppJSON(DefaultJSONProvider):
-    """API numbers are display copies. The database stores Decimal cents."""
-
-    def default(self, o):
-        if isinstance(o, Decimal):
-            return float(o)
-        return super().default(o)
 
 
 class datetime(_datetime):
@@ -47,26 +35,39 @@ class datetime(_datetime):
         return super().now(tz)
 
 
+def _secret():
+    """Keeps sign-ins alive across restarts even if SECRET_KEY was forgotten on Render."""
+    if config.SECRET_KEY:
+        return config.SECRET_KEY
+    pw = getattr(config, 'MYSQL_PASSWORD', '')
+    if config.IS_PRODUCTION and pw:
+        print('WARNING: SECRET_KEY is not set in Render -> Environment. Using a key derived from the '
+              'database password so users stay signed in after restarts. Please set SECRET_KEY.')
+        return hashlib.sha256(('noddy-session|' + config.MYSQL_HOST + config.MYSQL_USER + pw).encode()).hexdigest()
+    print('WARNING: SECRET_KEY is not set. Using a temporary key: everyone is signed out on every restart.')
+    return secrets.token_hex(32)
+
+
 app = Flask(__name__)
-app.json = AppJSON(app)
 app.config.update(
-    SECRET_KEY=config.SECRET_KEY or secrets.token_hex(32),
+    SECRET_KEY=_secret(),
     SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax',
     SESSION_COOKIE_SECURE=config.IS_PRODUCTION,
     MAX_CONTENT_LENGTH=1024 * 1024)
-if not config.SECRET_KEY:
-    print('WARNING: SECRET_KEY is not set. Set it in Render -> Environment (sessions reset on every restart).')
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 app.jinja_env.filters['enumerate'] = enumerate
 app.jinja_env.globals['enumerate'] = enumerate
 app.teardown_appcontext(release_request_connections)
 
-SESSION_IDLE_SECONDS = 30 * 60   # a paused sale at the counter should survive
-ONLINE_SECONDS = 5 * 60           # "active now" still means seen in the last few minutes
+IDLE_SECONDS = 300
 TOUCH_EVERY = 30
 ACTIVE_SQL = (f"(s.logout_at IS NULL AND s.last_seen >= "
-              f"DATE_SUB(NOW(), INTERVAL {ONLINE_SECONDS} SECOND))")
-ITEM_COST = 'COALESCE(si.unit_cost, p.buying_price)'
+              f"DATE_SUB(NOW(), INTERVAL {IDLE_SECONDS} SECOND))")
+
+ADD_REASONS = ('Supplier delivery', 'Customer return', 'Stock count correction', 'Other')
+REMOVE_REASONS = ('Damaged', 'Expired', 'Theft or loss', 'Used in the shop', 'Stock count correction', 'Other')
+MOVE_LABELS = {'opening': 'Opening stock', 'add': 'Stock added', 'remove': 'Stock removed', 'sale': 'Sale',
+               'transfer_in': 'Transfer in', 'transfer_out': 'Transfer out', 'correction': 'Correction'}
 
 
 def clock(value):
@@ -115,17 +116,12 @@ def mr(col):
     return f"{col} >= ? AND {col} < DATE_ADD(?, INTERVAL 1 MONTH)"
 
 
-def fnum(name, default=0, lo=0, hi=10**12):
+def fnum(name, default=0.0, lo=0.0, hi=1e12):
     raw = (request.form.get(name) or '').strip()
-    v = money(raw) if raw else money(default)
-    if v < money(lo) or v > money(hi):
+    v = float(raw) if raw else default
+    if not (lo <= v <= hi):
         raise ValueError(name)
     return v
-
-
-def live(alias='s'):
-    """Completed sales only. Voided receipts stay in history and leave the totals."""
-    return f"AND COALESCE({alias}.status,'completed')='completed'"
 
 
 def inum(name, default=0, lo=0, hi=10**9):
@@ -142,12 +138,17 @@ def receipt_no():
 
 
 def audit(action, detail=''):
-    try:
-        db().execute('INSERT INTO audit_log (user_id, business_id, action, detail, ip) VALUES (?,?,?,?,?)',
-                     (session.get('user_id'), session.get('business_id'), action, detail[:250], client_ip()))
-        db().commit()
-    except Exception:
-        print(f'WARNING: audit log was not written for {action}.')
+    db().execute('INSERT INTO audit_log (user_id, business_id, action, detail, ip) VALUES (?,?,?,?,?)',
+                 (session.get('user_id'), session.get('business_id'), action, detail[:250], client_ip()))
+    db().commit()
+
+
+def log_move(product_id, branch_id, mtype, change, after, reason='', note=''):
+    """Writes one stock-history line. The caller commits, so it is saved together with the stock change."""
+    db().execute('''INSERT INTO stock_movements (product_id, branch_id, user_id, movement_type,
+                    qty_change, qty_after, reason, note) VALUES (?,?,?,?,?,?,?,?)''',
+                 (product_id, branch_id, session.get('user_id'), mtype, change, after,
+                  clean_text(reason, 40), clean_text(note, 255)))
 
 
 def branch_list():
@@ -167,11 +168,11 @@ def pnl(d1, d2):
     c = db()
     bs, be = bf('s.branch_id'), bf('branch_id')
     sr = c.execute(f'''SELECT COALESCE(SUM(s.total_amount),0) AS revenue, COUNT(*) AS transactions
-                       FROM sales s WHERE {dr('s.created_at')} {bs} {live('s')}''', (d1, d2)).fetchone()
-    cost = c.execute(f'''SELECT COALESCE(SUM(si.quantity*{ITEM_COST}),0)
+                       FROM sales s WHERE {dr('s.created_at')} {bs}''', (d1, d2)).fetchone()
+    cost = c.execute(f'''SELECT COALESCE(SUM(si.quantity*p.buying_price),0)
                          FROM sale_items si JOIN sales s ON si.sale_id=s.id
-                         LEFT JOIN products p ON si.product_id=p.id
-                         WHERE {dr('s.created_at')} {bs} {live('s')}''', (d1, d2)).fetchone()[0]
+                         JOIN products p ON si.product_id=p.id
+                         WHERE {dr('s.created_at')} {bs}''', (d1, d2)).fetchone()[0]
     exp = c.execute(f'''SELECT COALESCE(SUM(amount),0) FROM expenses
                         WHERE {dr('created_at')} {be}''', (d1, d2)).fetchone()[0]
     rev = sr['revenue']
@@ -223,7 +224,7 @@ def online_users():
         FROM user_sessions s JOIN users u ON s.user_id=u.id
         LEFT JOIN branches b ON u.branch_id=b.id
         WHERE s.logout_at IS NULL
-          AND s.last_seen >= DATE_SUB(NOW(), INTERVAL {ONLINE_SECONDS} SECOND) {ubf('u')}
+          AND s.last_seen >= DATE_SUB(NOW(), INTERVAL {IDLE_SECONDS} SECOND) {ubf('u')}
         GROUP BY u.id, u.full_name, u.`role`, b.name ORDER BY u.full_name''').fetchall()
 
 
@@ -266,14 +267,14 @@ ROLE_RULES = {
                         'mobile_money', 'add_mobile_money', 'delete_mobile_money', 'staff',
                         'staff_performance', 'branch_overview', 'add_department',
                         'delete_department', 'add_category', 'delete_category', 'add_product',
-                        'edit_product', 'delete_product', 'adjust_stock', 'transfer_stock')},
+                        'edit_product', 'delete_product', 'adjust_stock', 'transfer_stock',
+                        'stock_history')},
 }
 URL_GUARDS = {
     'delete_branch': ('branch', 'bid'), 'delete_department': ('department', 'did'),
     'delete_category': ('category', 'cid'), 'edit_product': ('product', 'pid'),
     'delete_product': ('product', 'pid'), 'adjust_stock': ('product', 'pid'),
     'customer_pay': ('customer', 'cid'), 'sale_detail': ('sale', 'sid'),
-    'void_sale': ('sale', 'sid'),
     'delete_expense': ('expense', 'eid'), 'delete_mobile_money': ('mm', 'mid'),
     'edit_user': ('user', 'uid'), 'change_password': ('user', 'uid'),
     'delete_user': ('user', 'uid'), 'toggle_user': ('user', 'uid'),
@@ -351,8 +352,8 @@ def gate():
 
     now = time.time()
     last = session.get('last_active', now)
-    if now - last > SESSION_IDLE_SECONDS:
-        return force_logout('You were signed out after 30 minutes of inactivity. Please sign in again.', 'timeout')
+    if now - last > IDLE_SECONDS:
+        return force_logout('You were signed out after 5 minutes of inactivity. Please sign in again.', 'timeout')
     if ep not in PASSIVE:
         if now - last > 5:
             session['last_active'] = now
@@ -377,12 +378,18 @@ def gate():
         for field, kind in FORM_REFS.items():
             val = (request.form.get(field) or '').strip()
             if val and (not val.isdigit() or not owns(kind, int(val))):
-                return deny('That selection is not allowed.', 403)
+                return deny(f'The {kind} you selected is not available. It may have been removed, '
+                            f'or it belongs to a branch you cannot use.', 403)
 
 
 @app.after_request
 def add_headers(resp):
-    return security_headers(resp)
+    resp = security_headers(resp)
+    resp.headers['Server'] = 'webserver'              # hides the server software and its version
+    csp = resp.headers.get('Content-Security-Policy', '')
+    if csp and 'object-src' not in csp:
+        resp.headers['Content-Security-Policy'] = csp + "; object-src 'none'"
+    return resp
 
 
 @app.errorhandler(ValueError)
@@ -399,6 +406,11 @@ def _page(title, msg, code):
 @app.errorhandler(404)
 def e404(e):
     return _page('Page not found', 'That page does not exist.', 404)
+
+
+@app.errorhandler(405)
+def e405(e):
+    return _page('Not allowed', 'That action is not available here.', 405)
 
 
 @app.errorhandler(413)
@@ -515,7 +527,7 @@ def logout():
         log_action(session['user_id'], session['username'], 'logout')
         session.clear()
         if idle:
-            session['notice'] = 'You were signed out after 30 minutes of inactivity. Please sign in again.'
+            session['notice'] = 'You were signed out after 5 minutes of inactivity. Please sign in again.'
     return redirect(url_for('login'))
 
 
@@ -727,7 +739,7 @@ def platform():
         COALESCE(SUM(created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)),0) AS new7 FROM businesses''').fetchone()
     usr = c.execute('SELECT COUNT(*) AS total, COALESCE(SUM(email_verified=1 AND active=1),0) AS live FROM users').fetchone()
     online = c.execute(f'''SELECT COUNT(DISTINCT s.user_id) FROM user_sessions s
-                           WHERE s.logout_at IS NULL AND s.last_seen >= DATE_SUB(NOW(), INTERVAL {ONLINE_SECONDS} SECOND)''').fetchone()[0]
+                           WHERE s.logout_at IS NULL AND s.last_seen >= DATE_SUB(NOW(), INTERVAL {IDLE_SECONDS} SECOND)''').fetchone()[0]
     rows = c.execute(f'''
         SELECT b.id, b.name, b.phone, b.email, b.status, b.created_at, o.full_name AS owner_name,
           (SELECT COUNT(*) FROM users u WHERE u.business_id=b.id) AS users_count,
@@ -736,7 +748,7 @@ def platform():
            WHERE u2.business_id=b.id) AS last_active,
           (SELECT COUNT(DISTINCT s.user_id) FROM user_sessions s JOIN users u3 ON s.user_id=u3.id
            WHERE u3.business_id=b.id AND s.logout_at IS NULL
-             AND s.last_seen >= DATE_SUB(NOW(), INTERVAL {ONLINE_SECONDS} SECOND)) AS online_now
+             AND s.last_seen >= DATE_SUB(NOW(), INTERVAL {IDLE_SECONDS} SECOND)) AS online_now
         FROM businesses b LEFT JOIN users o ON b.owner_id=o.id ORDER BY b.created_at DESC''').fetchall()
     return render_template('platform.html', biz=biz, usr=usr, online=online, rows=rows)
 
@@ -847,19 +859,25 @@ def add_branch():
                  (name, clean_text(request.form.get('location'), 200),
                   clean_text(request.form.get('phone'), 40), _i('business_id')))
     db().commit()
+    audit('branch_add', name)
     flash('Branch added!', 'success')
     return redirect(url_for('branches'))
 
 
 @app.route('/branches/delete/<int:bid>', methods=['POST'])
 def delete_branch(bid):
-    n = db().execute('''SELECT (SELECT COUNT(*) FROM products WHERE branch_id=?) +
-                        (SELECT COUNT(*) FROM users WHERE branch_id=?) +
-                        (SELECT COUNT(*) FROM sales WHERE branch_id=?) AS n''', (bid, bid, bid)).fetchone()['n']
+    c = db()
+    n = c.execute('''SELECT (SELECT COUNT(*) FROM products WHERE branch_id=?) +
+                     (SELECT COUNT(*) FROM users WHERE branch_id=?) +
+                     (SELECT COUNT(*) FROM sales WHERE branch_id=?) AS n''', (bid, bid, bid)).fetchone()['n']
     if n:
         return deny('This branch still has products, staff or sales. Move or remove them first.')
-    db().execute('DELETE FROM branches WHERE id=?', (bid,))
-    db().commit()
+    if c.execute('SELECT COUNT(*) FROM branches WHERE business_id=?', (_i('business_id'),)).fetchone()[0] <= 1:
+        return deny('Keep at least one branch. You cannot delete your only branch.')
+    name = c.execute('SELECT name FROM branches WHERE id=?', (bid,)).fetchone()['name']
+    c.execute('DELETE FROM branches WHERE id=?', (bid,))
+    c.commit()
+    audit('branch_delete', name)
     flash('Branch deleted!', 'success')
     return redirect(url_for('branches'))
 
@@ -1032,7 +1050,7 @@ def delete_category(cid):
     return redirect(url_for('categories'))
 
 
-# ═══════════════════ products / stock ═══════════════════
+# ═══════════════════ products ═══════════════════
 @app.route('/products')
 def products():
     q, cat, dept = request.args.get('q', '')[:80], request.args.get('cat', ''), request.args.get('dept', '')
@@ -1069,9 +1087,11 @@ def add_product():
     if not v[0]:
         return deny('Enter a product name.')
     try:
-        db().execute('''INSERT INTO products (name, barcode, category_id, branch_id, buying_price,
-                        selling_price, stock_qty, min_stock, unit, description)
-                        VALUES (?,?,?,?,?,?,?,?,?,?)''', v)
+        cur = db().execute('''INSERT INTO products (name, barcode, category_id, branch_id, buying_price,
+                              selling_price, stock_qty, min_stock, unit, description)
+                              VALUES (?,?,?,?,?,?,?,?,?,?)''', v)
+        if v[6] > 0:
+            log_move(cur.lastrowid, v[3], 'opening', v[6], v[6], 'Opening stock', 'Added with the product')
         db().commit()
         flash('Product added!', 'success')
     except Exception:
@@ -1084,9 +1104,13 @@ def add_product():
 def edit_product(pid):
     if request.method == 'POST':
         try:
+            v = _product_values()
+            old = db().execute('SELECT stock_qty FROM products WHERE id=?', (pid,)).fetchone()['stock_qty']
             db().execute('''UPDATE products SET name=?, barcode=?, category_id=?, branch_id=?,
                             buying_price=?, selling_price=?, stock_qty=?, min_stock=?, unit=?,
-                            description=? WHERE id=?''', _product_values() + (pid,))
+                            description=? WHERE id=?''', v + (pid,))
+            if v[6] != old:
+                log_move(pid, v[3], 'correction', v[6] - old, v[6], 'Product edited', 'Quantity changed in the product form')
             db().commit()
             flash('Product updated!', 'success')
         except Exception:
@@ -1106,6 +1130,7 @@ def delete_product(pid):
     return redirect(url_for('products'))
 
 
+# ═══════════════════ stock ═══════════════════
 @app.route('/stock')
 def stock():
     bp, bs = bf('p.branch_id'), bf('s.branch_id')
@@ -1117,51 +1142,99 @@ def stock():
     top = c.execute(f'''SELECT p.name, c.name AS cat_name, SUM(si.quantity) AS total_sold,
                         SUM(si.total_price) AS total_revenue FROM sale_items si
                         JOIN products p ON si.product_id=p.id JOIN sales s ON si.sale_id=s.id
-                        LEFT JOIN categories c ON p.category_id=c.id WHERE 1=1 {bs} {live('s')}
+                        LEFT JOIN categories c ON p.category_id=c.id WHERE 1=1 {bs}
                         GROUP BY p.id, p.name, c.name ORDER BY total_sold DESC LIMIT 10''').fetchall()
     return render_template('stock.html',
         low_stock=c.execute(f'{base} AND p.stock_qty<=p.min_stock ORDER BY p.stock_qty ASC').fetchall(),
         all_stock=c.execute(f'{base} ORDER BY p.name').fetchall(),
-        top_selling=top, branches=branch_list())
+        top_selling=top, branches=branch_list(),
+        add_reasons=list(ADD_REASONS), remove_reasons=list(REMOVE_REASONS))
 
 
 @app.route('/stock/adjust/<int:pid>', methods=['POST'])
 def adjust_stock(pid):
+    mode, reason = request.form.get('mode', ''), request.form.get('reason', '')
     qty = inum('qty', 0, 0, 10**7)
-    mode = 'add' if request.form.get('mode', 'add') == 'add' else 'remove'
+    if mode not in ('add', 'remove'):
+        return deny('Choose whether to add or remove stock.')
+    if qty < 1:
+        return deny('Enter a quantity of 1 or more.')
+    if reason not in (ADD_REASONS if mode == 'add' else REMOVE_REASONS):
+        return deny('Choose a reason for this change.')
+    c = db()
+    p = c.execute('SELECT name, branch_id, stock_qty FROM products WHERE id=?', (pid,)).fetchone()
     if mode == 'add':
-        db().execute('UPDATE products SET stock_qty=stock_qty+? WHERE id=?', (qty, pid))
+        c.execute('UPDATE products SET stock_qty=stock_qty+? WHERE id=?', (qty, pid))
+        change = qty
     else:
-        db().execute('UPDATE products SET stock_qty=GREATEST(0, stock_qty-?) WHERE id=?', (qty, pid))
-    db().commit()
-    audit('stock_adjust', f'product {pid} {mode} {qty}')
-    flash('Stock updated!', 'success')
+        r = c.execute('UPDATE products SET stock_qty=stock_qty-? WHERE id=? AND stock_qty>=?', (qty, pid, qty))
+        if r.rowcount != 1:
+            c.rollback()
+            return deny(f'Cannot remove {qty}: only {p["stock_qty"]} of "{p["name"]}" is in stock.')
+        change = -qty
+    after = c.execute('SELECT stock_qty FROM products WHERE id=?', (pid,)).fetchone()[0]
+    log_move(pid, p['branch_id'], mode, change, after, reason, request.form.get('note', ''))
+    c.commit()
+    flash(f'Stock updated: {p["name"]} now has {after}.', 'success')
     return redirect(url_for('stock'))
 
 
 @app.route('/stock/transfer', methods=['POST'])
 def transfer_stock():
     c = db()
-    pid, to_b, qty = inum('product_id'), inum('to_branch'), inum('quantity', 0, 1, 10**7)
-    src = c.execute('SELECT * FROM products WHERE id=? AND branch_id=?', (pid, inum('from_branch'))).fetchone()
-    if inum('from_branch') == to_b or not src or src['stock_qty'] < qty:
-        return deny('Transfer failed: the product must belong to the "from" branch, '
-                    'the branches must differ, and the quantity must be in stock.')
-    c.execute('UPDATE products SET stock_qty=stock_qty-? WHERE id=?', (qty, pid))
-    dest = c.execute('SELECT id FROM products WHERE name=? AND branch_id=? AND active=1', (src['name'], to_b)).fetchone()
+    pid, frm, to = inum('product_id'), inum('from_branch'), inum('to_branch')
+    qty = inum('quantity', 0, 0, 10**7)
+    if qty < 1:
+        return deny('Enter a quantity of 1 or more.')
+    if frm == to:
+        return deny('Choose two different branches: "From" and "To" are the same.')
+    src = c.execute('SELECT * FROM products WHERE id=? AND active=1', (pid,)).fetchone()
+    if not src:
+        return deny('That product was not found.')
+    if src['branch_id'] != frm:
+        return deny(f'"{src["name"]}" is not stocked at the "From" branch you chose.')
+    if src['stock_qty'] < qty:
+        return deny(f'Only {src["stock_qty"]} of "{src["name"]}" is in stock at the "From" branch, '
+                    f'so {qty} cannot be moved.')
+    r = c.execute('UPDATE products SET stock_qty=stock_qty-? WHERE id=? AND stock_qty>=?', (qty, pid, qty))
+    if r.rowcount != 1:
+        c.rollback()
+        return deny('The stock changed while you were transferring. Please try again.')
+    names = {b['id']: b['name'] for b in c.execute('SELECT id, name FROM branches WHERE id IN (?,?)', (frm, to)).fetchall()}
+    dest = c.execute('SELECT id FROM products WHERE name=? AND branch_id=? AND active=1', (src['name'], to)).fetchone()
     if dest:
-        c.execute('UPDATE products SET stock_qty=stock_qty+? WHERE id=?', (qty, dest['id']))
+        dest_id = dest['id']
+        c.execute('UPDATE products SET stock_qty=stock_qty+? WHERE id=?', (qty, dest_id))
     else:
-        c.execute('''INSERT INTO products (name, category_id, branch_id, buying_price, selling_price,
-                     stock_qty, min_stock, unit, description) VALUES (?,?,?,?,?,?,?,?,?)''',
-                  (src['name'], src['category_id'], to_b, src['buying_price'], src['selling_price'],
-                   qty, src['min_stock'], src['unit'], src['description']))
+        dest_id = c.execute('''INSERT INTO products (name, category_id, branch_id, buying_price, selling_price,
+                               stock_qty, min_stock, unit, description) VALUES (?,?,?,?,?,?,?,?,?)''',
+                            (src['name'], src['category_id'], to, src['buying_price'], src['selling_price'],
+                             qty, src['min_stock'], src['unit'], src['description'])).lastrowid
+    in_after = c.execute('SELECT stock_qty FROM products WHERE id=?', (dest_id,)).fetchone()[0]
+    log_move(pid, frm, 'transfer_out', -qty, src['stock_qty'] - qty, 'Transfer', 'To ' + names.get(to, ''))
+    log_move(dest_id, to, 'transfer_in', qty, in_after, 'Transfer', 'From ' + names.get(frm, ''))
     c.execute('INSERT INTO stock_transfers (product_id, from_branch, to_branch, quantity, transferred_by) '
-              'VALUES (?,?,?,?,?)', (pid, src['branch_id'], to_b, qty, session['user_id']))
+              'VALUES (?,?,?,?,?)', (pid, frm, to, qty, session['user_id']))
     c.commit()
-    audit('stock_transfer', f'{qty} of product {pid} from {src["branch_id"]} to {to_b}')
-    flash(f'Transferred {qty} units!', 'success')
+    flash(f'Transferred {qty} of "{src["name"]}" from {names.get(frm, "")} to {names.get(to, "")}.', 'success')
     return redirect(url_for('stock'))
+
+
+@app.route('/stock/history')
+def stock_history():
+    pid = request.args.get('product', '')
+    sql = f'''SELECT m.*, p.name AS product_name, b.name AS branch_name, u.full_name AS user_name
+              FROM stock_movements m JOIN products p ON m.product_id=p.id
+              LEFT JOIN branches b ON m.branch_id=b.id LEFT JOIN users u ON m.user_id=u.id
+              WHERE 1=1 {bf('p.branch_id')}'''
+    params = []
+    if pid.isdigit():
+        sql += ' AND m.product_id=?'
+        params.append(pid)
+    c = db()
+    rows = c.execute(sql + ' ORDER BY m.id DESC LIMIT 300', params).fetchall()
+    prods = c.execute(f"SELECT p.id, p.name FROM products p WHERE p.active=1 {bf('p.branch_id')} ORDER BY p.name").fetchall()
+    return render_template('stock_history.html', rows=rows, prods=prods, selected=pid, labels=MOVE_LABELS)
 
 
 # ═══════════════════ customers / POS / sales ═══════════════════
@@ -1208,26 +1281,16 @@ def pos():
     return render_template('pos.html', products=prods, customers=custs, categories=cat_list())
 
 
-def may_void(sale):
-    """Managers can void any open sale in scope. A cashier can void their own sale from today."""
-    if not sale or (sale.get('status') or 'completed') != 'completed':
-        return False
-    role = session.get('role')
-    if role in ('admin', 'manager'):
-        return True
-    if role == 'cashier' and sale.get('user_id') == _i('user_id'):
-        return str(sale.get('created_at') or '')[:10] == datetime.now().strftime('%Y-%m-%d')
-    return False
-
-
-def complete_sale(c, d):
-    """Price, cost and stock come from the database. Returns (payload, error)."""
+@app.route('/pos/checkout', methods=['POST'])
+def checkout():
+    d = request.get_json(silent=True) or {}
+    fail = lambda m: (jsonify({'success': False, 'message': m}), 200)
     payment = d.get('payment_type', 'cash')
     cart = d.get('cart') or []
     if payment not in ('cash', 'card', 'credit') or not cart or len(cart) > 200:
-        return None, 'Invalid sale.'
+        return fail('Invalid sale.')
     try:
-        paid = money(d.get('paid_amount') or 0)
+        paid = float(d.get('paid_amount') or 0)
         merged = {}
         for it in cart:                                  # quantities are the only thing we trust from the browser
             q = int(it['qty'])
@@ -1236,102 +1299,59 @@ def complete_sale(c, d):
             merged[int(it['id'])] = merged.get(int(it['id']), 0) + q
         if paid < 0:
             raise ValueError
-    except (ValueError, KeyError, TypeError, ArithmeticError):
-        return None, 'Invalid sale.'
-    lines, total, branches_used = [], money(0), set()
+    except (ValueError, KeyError, TypeError):
+        return fail('Invalid sale.')
+    c, lines, total, branches_used = db(), [], 0.0, set()
     for pid, qty in merged.items():
-        p = c.execute(f'''SELECT p.id, p.name, p.selling_price, p.buying_price, p.stock_qty, p.branch_id
-                          FROM products p WHERE p.id=? AND p.active=1 {bf('p.branch_id')}''', (pid,)).fetchone()
+        p = c.execute(f'''SELECT p.id, p.name, p.selling_price, p.stock_qty, p.branch_id FROM products p
+                          WHERE p.id=? AND p.active=1 {bf('p.branch_id')}''', (pid,)).fetchone()
         if not p:
-            return None, 'A product in the cart is not available.'
+            return fail('A product in the cart is not available.')
         if p['stock_qty'] < qty:
-            return None, f'Insufficient stock for {p["name"]}.'
-        price, cost = money(p['selling_price']), money(p['buying_price'])
-        line = money(price * qty)
-        lines.append((p, qty, price, cost, line))
-        total = money(total + line)
+            return fail(f'Insufficient stock for {p["name"]}.')
+        lines.append((p, qty))
+        total += float(p['selling_price']) * qty
         branches_used.add(p['branch_id'])
     if len(branches_used) != 1:
-        return None, 'A sale can only contain products from one branch.'
+        return fail('A sale can only contain products from one branch.')
     branch_id = branches_used.pop()
     cust_id = d.get('customer_id') or None
     if cust_id or payment == 'credit':
         cust = c.execute(f"SELECT * FROM customers c WHERE c.id=? {bf('c.branch_id')}", (cust_id or 0,)).fetchone()
         if not cust:
-            return None, 'Select a customer for a credit sale.' if payment == 'credit' else 'Customer not found.'
-        if payment == 'credit' and cust['debit_limit'] > 0 and money(cust['debit_balance']) + total > money(cust['debit_limit']):
-            return None, f'Debit limit exceeded! Limit: TZS {cust["debit_limit"]:,.0f}'
+            return fail('Select a customer for a credit sale.' if payment == 'credit' else 'Customer not found.')
+        if payment == 'credit' and cust['debit_limit'] > 0 and cust['debit_balance'] + total > cust['debit_limit']:
+            return fail(f'Debit limit exceeded! Limit: TZS {cust["debit_limit"]:,.0f}')
     if payment == 'cash' and paid < total:
-        return None, 'The amount paid is less than the total.'
-    paid = money(0) if payment == 'credit' else paid
-    change = money(paid - total) if payment == 'cash' and paid > total else money(0)
-    notes = clean_text(d.get('notes'), 255)
-    sale_id = rno = None
-    for _ in range(5):
-        rno = receipt_no()
-        try:
-            sale_id = c.execute('''INSERT INTO sales (receipt_no, branch_id, user_id, customer_id, total_amount,
-                                   paid_amount, change_amount, payment_type, notes) VALUES (?,?,?,?,?,?,?,?,?)''',
-                                (rno, branch_id, session['user_id'], cust_id, total, paid, change, payment, notes)).lastrowid
-            break
-        except pymysql.err.IntegrityError:
-            rno = None
-    if not sale_id:
-        c.rollback()
-        return None, 'Could not issue a receipt number. Please try again.'
+        return fail('The amount paid is less than the total.')
+    paid = 0 if payment == 'credit' else paid
+    rno = receipt_no()
+    sale_id = c.execute('''INSERT INTO sales (receipt_no, branch_id, user_id, customer_id, total_amount,
+                           paid_amount, change_amount, payment_type, notes) VALUES (?,?,?,?,?,?,?,?,?)''',
+                        (rno, branch_id, session['user_id'], cust_id, total, paid,
+                         max(0, paid - total) if payment == 'cash' else 0, payment,
+                         clean_text(d.get('notes'), 255))).lastrowid
     out = []
-    for p, qty, price, cost, line in lines:
+    for p, qty in lines:
         ok = c.execute('UPDATE products SET stock_qty=stock_qty-? WHERE id=? AND stock_qty>=?', (qty, p['id'], qty))
         if ok.rowcount != 1:                              # someone else sold the last items first
             c.rollback()
-            return None, f'Insufficient stock for {p["name"]}.'
-        c.execute('''INSERT INTO sale_items (sale_id, product_id, quantity, unit_price, unit_cost, total_price)
-                     VALUES (?,?,?,?,?,?)''', (sale_id, p['id'], qty, price, cost, line))
-        out.append({'name': p['name'], 'qty': qty, 'price': price, 'total': line})
+            return fail(f'Insufficient stock for {p["name"]}.')
+        price = float(p['selling_price'])
+        c.execute('INSERT INTO sale_items (sale_id, product_id, quantity, unit_price, total_price) VALUES (?,?,?,?,?)',
+                  (sale_id, p['id'], qty, price, price * qty))
+        after = c.execute('SELECT stock_qty FROM products WHERE id=?', (p['id'],)).fetchone()[0]
+        log_move(p['id'], branch_id, 'sale', -qty, after, 'Sale', rno)
+        out.append({'name': p['name'], 'qty': qty, 'price': price, 'total': price * qty})
     if payment == 'credit':
         c.execute('UPDATE customers SET debit_balance=debit_balance+? WHERE id=?', (total, cust_id))
     c.commit()
-    audit('sale', f'{rno} TZS {total}')
     br = c.execute('SELECT name FROM branches WHERE id=?', (branch_id,)).fetchone()
-    return {'success': True, 'receipt_no': rno, 'total': total, 'paid': paid, 'change': change,
-            'payment': payment, 'items': out, 'cashier': session['full_name'],
-            'business': session['business_name'], 'branch': br['name'] if br else '',
-            'datetime': datetime.now().strftime('%Y-%m-%d %H:%M:%S')}, None
-
-
-def apply_void(c, sid, user_id, reason):
-    """Reverse one completed sale. Returns (error, lines_with_no_product)."""
-    sale = c.execute('SELECT * FROM sales WHERE id=? FOR UPDATE', (sid,)).fetchone()
-    if not sale or (sale.get('status') or 'completed') != 'completed':
-        return 'This sale is already voided.', 0
-    marked = c.execute('''UPDATE sales SET status='void', voided_at=NOW(), voided_by=?, void_reason=?
-                          WHERE id=? AND COALESCE(status,'completed')='completed' ''',
-                       (user_id, reason, sid))
-    if marked.rowcount != 1:
-        c.rollback()
-        return 'This sale is already voided.', 0
-    missing = 0
-    for it in c.execute('SELECT product_id, quantity FROM sale_items WHERE sale_id=?', (sid,)).fetchall():
-        if it['product_id']:
-            c.execute('UPDATE products SET stock_qty=stock_qty+? WHERE id=?', (it['quantity'], it['product_id']))
-        else:
-            missing += 1
-    if sale['payment_type'] == 'credit' and sale['customer_id']:
-        c.execute('UPDATE customers SET debit_balance=GREATEST(0, debit_balance-?) WHERE id=?',
-                  (sale['total_amount'], sale['customer_id']))
-    return None, missing
-
-
-@app.route('/pos/checkout', methods=['POST'])
-def checkout():
-    try:
-        result, err = complete_sale(db(), request.get_json(silent=True) or {})
-    except Exception:
-        db().rollback()
-        raise
-    if err:
-        return jsonify({'success': False, 'message': err}), 200
-    return jsonify(result)
+    return jsonify({'success': True, 'receipt_no': rno, 'total': total, 'paid': paid,
+                    'change': max(0, paid - total) if payment == 'cash' else 0, 'payment': payment,
+                    'items': out, 'cashier': session['full_name'], 'business': session['business_name'],
+                    'branch': br['name'] if br else '',
+                    'datetime': datetime.now().strftime('%Y-%m-%d %H:%M:%S')})
 
 
 @app.route('/sales')
@@ -1345,42 +1365,19 @@ def sales():
                          LEFT JOIN customers cu ON s.customer_id=cu.id
                          WHERE {dr('s.created_at')} {scope} ORDER BY s.created_at DESC''', (d1, d2)).fetchall()
     totals = c.execute(f'''SELECT COALESCE(SUM(total_amount),0) AS total, COUNT(*) AS `count`
-                           FROM sales s WHERE {dr('s.created_at')} {scope} {live('s')}''', (d1, d2)).fetchone()
+                           FROM sales s WHERE {dr('s.created_at')} {scope}''', (d1, d2)).fetchone()
     return render_template('sales.html', sale_list=rows, totals=totals, date_from=d1, date_to=d2)
 
 
 @app.route('/sales/<int:sid>')
 def sale_detail(sid):
     c = db()
-    sale = c.execute('''SELECT s.*, u.full_name AS cashier, b.name AS branch_name, cu.full_name AS customer_name,
-                        vu.full_name AS voided_by_name
+    sale = c.execute('''SELECT s.*, u.full_name AS cashier, b.name AS branch_name, cu.full_name AS customer_name
                         FROM sales s LEFT JOIN users u ON s.user_id=u.id LEFT JOIN branches b ON s.branch_id=b.id
-                        LEFT JOIN customers cu ON s.customer_id=cu.id
-                        LEFT JOIN users vu ON s.voided_by=vu.id WHERE s.id=?''', (sid,)).fetchone()
+                        LEFT JOIN customers cu ON s.customer_id=cu.id WHERE s.id=?''', (sid,)).fetchone()
     items = c.execute('''SELECT si.*, p.name AS product_name, p.unit FROM sale_items si
-                         LEFT JOIN products p ON si.product_id=p.id WHERE si.sale_id=?''', (sid,)).fetchall()
-    return render_template('sale_detail.html', sale=sale, items=items, can_void=may_void(sale))
-
-
-@app.route('/sales/<int:sid>/void', methods=['POST'])
-def void_sale(sid):
-    reason = clean_text(request.form.get('reason'), 255)
-    if len(reason) < 3:
-        return deny('Enter a short reason for voiding this sale.')
-    c = db()
-    preview = c.execute('SELECT id, status, user_id, created_at, receipt_no FROM sales WHERE id=?', (sid,)).fetchone()
-    if not may_void(preview):
-        return deny('You cannot void this sale.')
-    err, missing = apply_void(c, sid, session['user_id'], reason)
-    if err:
-        return deny(err)
-    c.commit()
-    audit('sale_void', f'{preview["receipt_no"]} {reason}')
-    if missing:
-        flash('Sale voided. Some items had no product left to restock.', 'success')
-    else:
-        flash('Sale voided. Stock has been returned.', 'success')
-    return redirect(url_for('sale_detail', sid=sid))
+                         JOIN products p ON si.product_id=p.id WHERE si.sale_id=?''', (sid,)).fetchall()
+    return render_template('sale_detail.html', sale=sale, items=items)
 
 
 # ═══════════════════ expenses / reports ═══════════════════
@@ -1408,22 +1405,17 @@ def add_expense():
     desc = clean_text(f.get('description'), 255)
     if not desc or not branch:
         return deny('Enter a description and choose a branch.')
-    amount = fnum('amount', lo=Decimal('0.01'))
     db().execute('INSERT INTO expenses (branch_id, category, description, amount, recorded_by) VALUES (?,?,?,?,?)',
-                 (branch, clean_text(f.get('category'), 60), desc, amount, session['user_id']))
+                 (branch, clean_text(f.get('category'), 60), desc, fnum('amount', lo=0.01), session['user_id']))
     db().commit()
-    audit('expense_add', f'{desc} TZS {amount}')
     flash('Expense recorded!', 'success')
     return redirect(url_for('expenses'))
 
 
 @app.route('/expenses/delete/<int:eid>', methods=['POST'])
 def delete_expense(eid):
-    row = db().execute('SELECT amount, description FROM expenses WHERE id=?', (eid,)).fetchone()
     db().execute('DELETE FROM expenses WHERE id=?', (eid,))
     db().commit()
-    if row:
-        audit('expense_delete', f'{row["description"]} TZS {row["amount"]}')
     flash('Expense deleted!', 'success')
     return redirect(url_for('expenses'))
 
@@ -1435,7 +1427,7 @@ def generate_expense_advice(revenue, gross, net, exp, margin, by_cat):
     if net < 0:
         out.append({'type': 'danger', 'title': 'Business is running at a loss!',
                     'message': f'Losing TZS {abs(net):,.0f}. Reduce expenses or raise prices now.'})
-    elif net < gross * Decimal('0.1'):
+    elif net < gross * 0.1:
         out.append({'type': 'warning', 'title': 'Net profit is very low',
                     'message': f'Net margin is only {net / revenue * 100:.1f}%. Reduce operating costs.'})
     else:
@@ -1458,7 +1450,7 @@ def generate_expense_advice(revenue, gross, net, exp, margin, by_cat):
                     'message': f'{margin:.1f}% margin. Negotiate better supplier prices.'})
     else:
         out.append({'type': 'success', 'title': 'Good gross margin', 'message': f'{margin:.1f}% gross margin is healthy.'})
-    if by_cat and by_cat[0]['total'] > revenue * Decimal('0.15'):
+    if by_cat and by_cat[0]['total'] > revenue * 0.15:
         out.append({'type': 'warning', 'title': f'High spending on {by_cat[0]["category"]}',
                     'message': f'TZS {by_cat[0]["total"]:,.0f} ({by_cat[0]["total"] / revenue * 100:.1f}% of revenue). Consider reducing.'})
     return out
@@ -1482,18 +1474,17 @@ def reports():
     bs, be, c = bf('s.branch_id'), bf('branch_id'), db()
     pl = pnl(d1, d2)
     daily = c.execute(f'''SELECT DATE(s.created_at) AS `day`, COALESCE(SUM(s.total_amount),0) AS total, COUNT(*) AS txns
-                          FROM sales s WHERE {dr('s.created_at')} {bs} {live('s')}
-                          GROUP BY DATE(s.created_at) ORDER BY `day`''', (d1, d2)).fetchall()
+                          FROM sales s WHERE {dr('s.created_at')} {bs} GROUP BY DATE(s.created_at) ORDER BY `day`''', (d1, d2)).fetchall()
     top_p = c.execute(f'''SELECT p.name, c.name AS cat_name, SUM(si.quantity) AS qty_sold, SUM(si.total_price) AS revenue,
-                          SUM(si.quantity*{ITEM_COST}) AS cost,
-                          SUM(si.total_price)-SUM(si.quantity*{ITEM_COST}) AS profit
+                          SUM(si.quantity*p.buying_price) AS cost,
+                          SUM(si.total_price)-SUM(si.quantity*p.buying_price) AS profit
                           FROM sale_items si JOIN sales s ON si.sale_id=s.id JOIN products p ON si.product_id=p.id
-                          LEFT JOIN categories c ON p.category_id=c.id WHERE {dr('s.created_at')} {bs} {live('s')}
+                          LEFT JOIN categories c ON p.category_id=c.id WHERE {dr('s.created_at')} {bs}
                           GROUP BY p.id, p.name, c.name ORDER BY qty_sold DESC LIMIT 10''', (d1, d2)).fetchall()
     top_c = c.execute(f'''SELECT c.name AS cat_name, d.name AS dept_name, SUM(si.quantity) AS qty_sold, SUM(si.total_price) AS revenue
                           FROM sale_items si JOIN sales s ON si.sale_id=s.id JOIN products p ON si.product_id=p.id
                           LEFT JOIN categories c ON p.category_id=c.id LEFT JOIN departments d ON c.department_id=d.id
-                          WHERE {dr('s.created_at')} {bs} {live('s')} GROUP BY c.id, c.name, d.name ORDER BY revenue DESC LIMIT 8''', (d1, d2)).fetchall()
+                          WHERE {dr('s.created_at')} {bs} GROUP BY c.id, c.name, d.name ORDER BY revenue DESC LIMIT 8''', (d1, d2)).fetchall()
     exp_c = c.execute(f'''SELECT category, COALESCE(SUM(amount),0) AS total FROM expenses
                           WHERE {dr('created_at')} {be} GROUP BY category ORDER BY total DESC''', (d1, d2)).fetchall()
     return render_template('reports.html', period=period, date_from=d1, date_to=d2,
@@ -1514,9 +1505,9 @@ def report_pdf():
         _, d1, d2 = _period()
         pl, c, bs = pnl(d1, d2), db(), bf('s.branch_id')
         tp = c.execute(f'''SELECT p.name, SUM(si.quantity) AS qty, SUM(si.total_price) AS rev,
-                           SUM(si.total_price)-SUM(si.quantity*{ITEM_COST}) AS profit
+                           SUM(si.total_price)-SUM(si.quantity*p.buying_price) AS profit
                            FROM sale_items si JOIN sales s ON si.sale_id=s.id JOIN products p ON si.product_id=p.id
-                           WHERE {dr('s.created_at')} {bs} {live('s')} GROUP BY p.id, p.name ORDER BY qty DESC LIMIT 15''', (d1, d2)).fetchall()
+                           WHERE {dr('s.created_at')} {bs} GROUP BY p.id, p.name ORDER BY qty DESC LIMIT 15''', (d1, d2)).fetchall()
         rev, net = pl['revenue'], pl['net_profit']
         pct = lambda v: f'{(v / rev * 100) if rev else 0:.1f}%'
         buf, styl = io.BytesIO(), getSampleStyleSheet()
@@ -1558,7 +1549,6 @@ def get_staff_recommendation():
     be = bf('branch_id')
     avg = db().execute(f'''SELECT AVG(t.c) FROM (SELECT COUNT(*) AS c FROM sales
                            WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 30 DAY) {be}
-                           AND COALESCE(status,'completed')='completed'
                            GROUP BY DATE(created_at)) t''').fetchone()[0] or 0
     cnt = db().execute(f"SELECT COUNT(*) FROM users u WHERE u.active=1 AND u.role<>'admin' {ubf('u')}").fetchone()[0]
     rec = max(1, round(avg / 20))
@@ -1595,13 +1585,11 @@ def staff():
 def set_salary():
     uid = inum('user_id')
     u = db().execute('SELECT branch_id FROM users WHERE id=?', (uid,)).fetchone()
-    amount = fnum('amount')
     db().execute('''INSERT INTO salaries (user_id, branch_id, amount, `month`)
                     VALUES (?,?,?,DATE_FORMAT(NOW(),'%Y-%m'))
                     ON DUPLICATE KEY UPDATE amount=VALUES(amount), branch_id=VALUES(branch_id)''',
-                 (uid, u['branch_id'] if u else None, amount))
+                 (uid, u['branch_id'] if u else None, fnum('amount')))
     db().commit()
-    audit('salary_set', f'user {uid} TZS {amount}')
     flash('Salary set!', 'success')
     return redirect(url_for('staff'))
 
@@ -1619,7 +1607,6 @@ def pay_salary(uid):
     c.execute('INSERT INTO expenses (branch_id, category, description, amount, recorded_by) VALUES (?,?,?,?,?)',
               (who['branch_id'], 'Salaries', f'Salary - {who["full_name"]}', sal['amount'], session['user_id']))
     c.commit()
-    audit('salary_pay', f'{who["full_name"]} TZS {sal["amount"]}')
     flash('Salary paid and recorded as an expense!', 'success')
     return redirect(url_for('staff'))
 
@@ -1678,8 +1665,8 @@ def staff_performance():
     first, bs = month + '-01', bf('s.branch_id')
     rows = db().execute(f'''
         SELECT u.id, u.full_name, u.role, b.name AS branch_name,
-          (SELECT COUNT(*) FROM sales s WHERE s.user_id=u.id AND {mr('s.created_at')} {bs} {live('s')}) AS total_sales,
-          (SELECT COALESCE(SUM(s.total_amount),0) FROM sales s WHERE s.user_id=u.id AND {mr('s.created_at')} {bs} {live('s')}) AS total_revenue,
+          (SELECT COUNT(*) FROM sales s WHERE s.user_id=u.id AND {mr('s.created_at')} {bs}) AS total_sales,
+          (SELECT COALESCE(SUM(s.total_amount),0) FROM sales s WHERE s.user_id=u.id AND {mr('s.created_at')} {bs}) AS total_revenue,
           (SELECT COUNT(DISTINCT DATE(ss.login_at)) FROM user_sessions ss WHERE ss.user_id=u.id AND {mr('ss.login_at')}) AS days_present,
           COALESCE((SELECT sal.amount FROM salaries sal WHERE sal.user_id=u.id AND sal.`month`=?),0) AS salary
         FROM users u LEFT JOIN branches b ON u.branch_id=b.id
@@ -1694,16 +1681,14 @@ def branch_overview():
     c, stats = db(), []
     for b in branch_list():
         i = b['id']
-        ts = c.execute("SELECT COALESCE(SUM(total_amount),0) AS revenue, COUNT(*) AS transactions FROM sales "
-                       "WHERE branch_id=? AND created_at >= CURDATE() AND COALESCE(status,'completed')='completed'", (i,)).fetchone()
+        ts = c.execute('SELECT COALESCE(SUM(total_amount),0) AS revenue, COUNT(*) AS transactions FROM sales '
+                       'WHERE branch_id=? AND created_at >= CURDATE()', (i,)).fetchone()
         ms = c.execute("SELECT COALESCE(SUM(total_amount),0) AS revenue, COUNT(*) AS transactions FROM sales "
-                       "WHERE branch_id=? AND created_at >= DATE_FORMAT(CURDATE(),'%Y-%m-01') "
-                       "AND COALESCE(status,'completed')='completed'", (i,)).fetchone()
+                       "WHERE branch_id=? AND created_at >= DATE_FORMAT(CURDATE(),'%Y-%m-01')", (i,)).fetchone()
         me = c.execute("SELECT COALESCE(SUM(amount),0) FROM expenses WHERE branch_id=? "
                        "AND created_at >= DATE_FORMAT(CURDATE(),'%Y-%m-01')", (i,)).fetchone()[0]
-        mc = c.execute(f"SELECT COALESCE(SUM(si.quantity*{ITEM_COST}),0) FROM sale_items si "
-                       "JOIN sales s ON si.sale_id=s.id LEFT JOIN products p ON si.product_id=p.id "
-                       "WHERE s.branch_id=? AND COALESCE(s.status,'completed')='completed' "
+        mc = c.execute("SELECT COALESCE(SUM(si.quantity*p.buying_price),0) FROM sale_items si JOIN sales s ON si.sale_id=s.id "
+                       "JOIN products p ON si.product_id=p.id WHERE s.branch_id=? "
                        "AND s.created_at >= DATE_FORMAT(CURDATE(),'%Y-%m-01')", (i,)).fetchone()[0]
         gross = ms['revenue'] - mc
         stats.append({'branch': dict(b), 'today_revenue': ts['revenue'], 'today_txns': ts['transactions'],
@@ -1716,7 +1701,7 @@ def branch_overview():
         ('net_profit', 'net_profit'), ('staff', 'staff_count'), ('low_stock', 'low_stock'))}
     weekly = c.execute(f'''SELECT DATE(s.created_at) AS `day`, b.name AS branch_name, COALESCE(SUM(s.total_amount),0) AS total
                            FROM sales s JOIN branches b ON s.branch_id=b.id
-                           WHERE s.created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) {bf('s.branch_id')} {live('s')}
+                           WHERE s.created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) {bf('s.branch_id')}
                            GROUP BY DATE(s.created_at), b.name ORDER BY `day`''').fetchall()
     debtors = c.execute(f'''SELECT cu.*, b.name AS branch_name FROM customers cu LEFT JOIN branches b ON cu.branch_id=b.id
                             WHERE cu.debit_balance>0 {bf('cu.branch_id')} ORDER BY cu.debit_balance DESC LIMIT 10''').fetchall()
@@ -1774,7 +1759,7 @@ def delete_mobile_money(mid):
 @app.route('/api/stats')
 def api_stats():
     rows = db().execute(f'''SELECT DATE(s.created_at) AS `day`, COALESCE(SUM(s.total_amount),0) AS total FROM sales s
-                            WHERE s.created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) {bf('s.branch_id')} {live('s')}
+                            WHERE s.created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) {bf('s.branch_id')}
                             GROUP BY DATE(s.created_at) ORDER BY `day`''').fetchall()
     return jsonify({'sales_week': [{'day': r['day'], 'total': r['total']} for r in rows]})
 
@@ -1784,8 +1769,7 @@ def api_branch_chart():
     c = db()
     return jsonify([{'name': b['name'], 'revenue': c.execute(
         "SELECT COALESCE(SUM(total_amount),0) FROM sales WHERE branch_id=? "
-        "AND created_at >= DATE_FORMAT(CURDATE(),'%Y-%m-01') AND COALESCE(status,'completed')='completed'",
-        (b['id'],)).fetchone()[0]} for b in branch_list()])
+        "AND created_at >= DATE_FORMAT(CURDATE(),'%Y-%m-01')", (b['id'],)).fetchone()[0]} for b in branch_list()])
 
 
 @app.route('/api/product/<barcode>')
@@ -1802,10 +1786,21 @@ if __name__ == '__main__':
     print('=' * 50 + '\n  NODDY STORE POS\n' + '=' * 50)
     init_db()
     run_migrations()
-    port = int(os.environ.get('PORT', '5001'))
-    print(f'\nOpen: http://localhost:{port}\n')
+    gm = all([config.GMAIL_CLIENT_ID, config.GMAIL_CLIENT_SECRET, config.GMAIL_REFRESH_TOKEN, config.GMAIL_SENDER])
+    print('  Email sending:', 'Gmail API' if gm else ('Brevo' if config.BREVO_API_KEY else
+          'NOT CONFIGURED - codes are only printed in this log'))
+    try:                                   # shows in the log whether data survives restarts
+        _c = get_db()
+        _n = lambda t: _c.execute(f'SELECT COUNT(*) FROM {t}').fetchone()[0]
+        print(f'  Database "{_c.execute("SELECT DATABASE()").fetchone()[0]}": {_n("businesses")} businesses, '
+              f'{_n("users")} users, {_n("branches")} branches, {_n("products")} products, {_n("sales")} sales')
+        _c.close()
+    except Exception as e:
+        print('  Database check failed:', repr(e))
+    print('\nOpen: http://localhost:5001\n')
     try:
         from waitress import serve
-        serve(app, host='0.0.0.0', port=port, threads=8)
+        serve(app, host='0.0.0.0', port=5001, threads=8)
     except ImportError:
-        app.run(host='0.0.0.0', port=port, debug=False, threaded=True)
+        print('  WARNING: waitress is not installed. Add it to requirements.txt.')
+        app.run(host='0.0.0.0', port=5001, debug=False, threaded=True)

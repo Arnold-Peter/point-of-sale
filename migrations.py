@@ -1,4 +1,4 @@
-"""Adds accounts (businesses), email codes and an audit log to the existing database."""
+"""Adds accounts (businesses), email codes, an audit log and stock history to the database."""
 from database import get_db
 
 T = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
@@ -54,11 +54,19 @@ def run_migrations():
         action VARCHAR(40) NOT NULL, detail VARCHAR(255), ip VARCHAR(64),
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         KEY idx_audit_created (created_at)) {T}""")
-    c.execute(f"""CREATE TABLE IF NOT EXISTS rate_hits (
-        id BIGINT AUTO_INCREMENT PRIMARY KEY,
-        bucket VARCHAR(190) NOT NULL,
-        hit_at DOUBLE NOT NULL,
-        KEY idx_rate_bucket (bucket, hit_at)) {T}""")
+    c.execute(f"""CREATE TABLE IF NOT EXISTS stock_movements (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        product_id INT NOT NULL,
+        branch_id INT NULL,
+        user_id INT NULL,
+        movement_type VARCHAR(16) NOT NULL,
+        qty_change INT NOT NULL,
+        qty_after INT NOT NULL,
+        reason VARCHAR(40) NULL,
+        note VARCHAR(255) NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_mov_product (product_id, created_at),
+        KEY idx_mov_branch (branch_id, created_at)) {T}""")
 
     _add_col(c, 'branches', 'business_id', 'INT NULL')
     _add_col(c, 'users', 'business_id', 'INT NULL')
@@ -69,15 +77,6 @@ def run_migrations():
     _add_idx(c, 'branches', 'idx_branches_business', 'business_id')
     _add_idx(c, 'users', 'idx_users_business', 'business_id')
     _add_idx(c, 'users', 'uq_users_email', 'email', unique=True)
-    _add_col(c, 'sales', 'voided_at', 'DATETIME NULL')
-    _add_col(c, 'sales', 'voided_by', 'INT NULL')
-    _add_col(c, 'sales', 'void_reason', 'VARCHAR(255) NULL')
-    # Freeze today's buying price onto old lines once, when the cost column first appears.
-    stamp_cost = not _col(c, 'sale_items', 'unit_cost')
-    _add_col(c, 'sale_items', 'unit_cost', 'DECIMAL(15,2) NULL')
-    if stamp_cost:
-        c.execute('''UPDATE sale_items si JOIN products p ON p.id=si.product_id
-                     SET si.unit_cost=p.buying_price WHERE si.unit_cost IS NULL''')
 
     # Your existing shop becomes business #1 and your admin becomes the super admin
     if c.execute('SELECT COUNT(*) FROM businesses').fetchone()[0] == 0:
@@ -91,6 +90,12 @@ def run_migrations():
         first = c.execute("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1").fetchone()
         if first:
             c.execute('UPDATE users SET is_super=1 WHERE id=?', (first['id'],))
+
+    # Products that already hold stock get an "Opening stock" entry so history starts complete
+    c.execute("""INSERT INTO stock_movements (product_id, branch_id, movement_type, qty_change, qty_after, reason, note)
+                 SELECT id, branch_id, 'opening', stock_qty, stock_qty, 'Opening stock', 'Existing stock when history began'
+                 FROM products WHERE active=1 AND stock_qty<>0
+                 AND id NOT IN (SELECT product_id FROM stock_movements)""")
     c.commit()
     c.close()
-    print('  Accounts migration ready')
+    print('  Accounts and stock-history migration ready')
