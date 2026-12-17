@@ -1,7 +1,10 @@
-"""Adds accounts (businesses), email codes, an audit log and stock history to the database."""
+"""Adds accounts, email codes, audit log, Inventory history and access requests to the database."""
+import secrets
+
 from database import get_db
 
 T = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 
 def _col(conn, table, col):
@@ -67,6 +70,19 @@ def run_migrations():
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
         KEY idx_mov_product (product_id, created_at),
         KEY idx_mov_branch (branch_id, created_at)) {T}""")
+    c.execute(f"""CREATE TABLE IF NOT EXISTS access_requests (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        business_id INT NOT NULL,
+        status VARCHAR(10) NOT NULL DEFAULT 'pending',
+        role_assigned VARCHAR(12) NULL,
+        branch_assigned INT NULL,
+        note VARCHAR(255) NULL,
+        decided_by INT NULL,
+        decided_at DATETIME NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_req_biz (business_id, status),
+        KEY idx_req_user (user_id)) {T}""")
 
     _add_col(c, 'branches', 'business_id', 'INT NULL')
     _add_col(c, 'users', 'business_id', 'INT NULL')
@@ -74,9 +90,12 @@ def run_migrations():
     _add_col(c, 'users', 'phone', 'VARCHAR(40) NULL')
     _add_col(c, 'users', 'email_verified', 'TINYINT(1) NOT NULL DEFAULT 1')
     _add_col(c, 'users', 'is_super', 'TINYINT(1) NOT NULL DEFAULT 0')
+    _add_col(c, 'users', 'approval', "VARCHAR(10) NOT NULL DEFAULT 'approved'")
+    _add_col(c, 'businesses', 'join_code', 'VARCHAR(12) NULL')
     _add_idx(c, 'branches', 'idx_branches_business', 'business_id')
     _add_idx(c, 'users', 'idx_users_business', 'business_id')
     _add_idx(c, 'users', 'uq_users_email', 'email', unique=True)
+    _add_idx(c, 'businesses', 'uq_biz_join_code', 'join_code', unique=True)
 
     # Your existing shop becomes business #1 and your admin becomes the super admin
     if c.execute('SELECT COUNT(*) FROM businesses').fetchone()[0] == 0:
@@ -91,6 +110,14 @@ def run_migrations():
         if first:
             c.execute('UPDATE users SET is_super=1 WHERE id=?', (first['id'],))
 
+    # Every business gets a join code that staff use when they sign up
+    for b in c.execute('SELECT id FROM businesses WHERE join_code IS NULL').fetchall():
+        while True:
+            code = ''.join(secrets.choice(ALPHABET) for _ in range(8))
+            if not c.execute('SELECT 1 FROM businesses WHERE join_code=?', (code,)).fetchone():
+                break
+        c.execute('UPDATE businesses SET join_code=? WHERE id=?', (code, b['id']))
+
     # Products that already hold stock get an "Opening stock" entry so history starts complete
     c.execute("""INSERT INTO stock_movements (product_id, branch_id, movement_type, qty_change, qty_after, reason, note)
                  SELECT id, branch_id, 'opening', stock_qty, stock_qty, 'Opening stock', 'Existing stock when history began'
@@ -98,4 +125,4 @@ def run_migrations():
                  AND id NOT IN (SELECT product_id FROM stock_movements)""")
     c.commit()
     c.close()
-    print('  Accounts and stock-history migration ready')
+    print('  Accounts, stock-history and access-request migration ready')

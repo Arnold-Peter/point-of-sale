@@ -6,9 +6,9 @@
 {% block content %}
 {% set owner = session.role == 'admin' %}
 <div class="page-header">
-    <div><h2>Staff Management</h2><p>Employees, attendance and salaries</p></div>
+    <div><h2>Staff Management</h2><p>Employees, Logs and salaries</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <a href="/staff/attendance/report" class="btn btn-secondary">Attendance</a>
+        <a href="/staff/logs/report" class="btn btn-secondary">Logs</a>
         <a href="/staff/performance" class="btn btn-secondary">Performance</a>
         {% if owner %}<a href="/users" class="btn btn-primary">Add staff</a>{% endif %}
     </div>
@@ -18,7 +18,7 @@
     <div class="stat-card"><div class="stat-icon">{{ icon('user') }}</div>
         <div class="stat-info"><div class="number">{{ staff_list|length }}</div><div class="label">Total Staff</div></div></div>
     <div class="stat-card"><div class="stat-icon">{{ icon('calendar') }}</div>
-        <div class="stat-info"><div class="number">{{ attendance_today }}</div><div class="label">Signed In Today</div></div></div>
+        <div class="stat-info"><div class="number">{{ logs_today }}</div><div class="label">Signed In Today</div></div></div>
     <div class="stat-card"><div class="stat-icon">{{ icon('wallet') }}</div>
         <div class="stat-info"><div class="number">TZS {{ "{:,.0f}".format(salary_total) }}</div><div class="label">Monthly Salary Bill</div></div></div>
 </div>
@@ -42,7 +42,7 @@
                 <td><span class="badge badge-info">{{ s.role|capitalize }}</span></td>
                 <td>{{ s.branch_name or '—' }}</td>
                 <td>{% if s.is_online %}<span class="badge badge-success">Online</span>{% else %}<span class="badge badge-info">Offline</span>{% endif %}</td>
-                <td>{{ s.attendance_days }}</td>
+                <td>{{ s.logs_days }}</td>
                 <td>
                     {% if s.salary > 0 %}TZS {{ "{:,.0f}".format(s.salary) }}
                         {% if s.salary_paid %}<span class="badge badge-success">Paid</span>{% endif %}

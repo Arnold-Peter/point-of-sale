@@ -3,6 +3,8 @@
 
 {% block extra_css %}
 <style>
+.qty-input{width:62px;text-align:center;padding:4px 2px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:.85rem;outline:none}
+.qty-input:focus{border-color:var(--amber)}
 .pos-layout{display:grid;grid-template-columns:1fr 390px;gap:16px;height:calc(100vh - 40px);}
 .products-panel{display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px;}
 .search-bar input{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);outline:none;font-size:.9rem;}
@@ -190,6 +192,14 @@
         else if (it.qty > it.stock) { it.qty = it.stock; msg('Cannot exceed the available stock.'); }
         render();
     }
+        function setQty(id, raw) {
+        var it = cart[id]; if (!it) return;
+        var n = parseInt(raw, 10);
+        if (isNaN(n)) { render(); return; }                  // blank or text: put the old number back
+        if (n <= 0) { delete cart[id]; render(); return; }   // 0 removes the item
+        if (n > it.stock) { n = it.stock; msg('Only ' + it.stock + ' of "' + it.name + '" in stock.'); }
+        it.qty = n; render();
+    }
     function row(it) {
         var d = el('div', 'cart-item'), info = el('div', 'ci-info');
         info.appendChild(el('div', 'ci-name', it.name));
@@ -198,7 +208,13 @@
         minus.type = plus.type = 'button';
         minus.onclick = function () { change(it.id, -1); };
         plus.onclick = function () { change(it.id, 1); };
-        q.appendChild(minus); q.appendChild(el('span', 'qty-val', it.qty)); q.appendChild(plus);
+        var inp = document.createElement('input');
+        inp.type = 'number'; inp.className = 'qty-input'; inp.min = '0'; inp.max = it.stock; inp.step = '1';
+        inp.value = it.qty; inp.setAttribute('inputmode', 'numeric');
+        inp.addEventListener('focus', function () { inp.select(); });
+        inp.addEventListener('change', function () { setQty(it.id, inp.value); });
+        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+        q.appendChild(minus); q.appendChild(inp); q.appendChild(plus);
         var rm = el('button', 'ci-remove', '✕'); rm.type = 'button';
         rm.onclick = function () { delete cart[it.id]; render(); };
         d.appendChild(info); d.appendChild(q);

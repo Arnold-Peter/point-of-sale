@@ -167,7 +167,7 @@ f"""CREATE TABLE IF NOT EXISTS users (
         REFERENCES branches(id) ON DELETE SET NULL
 ) {T}""",
 
-# One row per login. Powers "active users" and automatic attendance.
+# One row per login. Powers "active users" and automatic logs.
 f"""CREATE TABLE IF NOT EXISTS user_sessions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
@@ -299,8 +299,8 @@ f"""CREATE TABLE IF NOT EXISTS expenses (
         REFERENCES users(id) ON DELETE SET NULL
 ) {T}""",
 
-# Kept for old data. Attendance is now built from user_sessions.
-f"""CREATE TABLE IF NOT EXISTS attendance (
+# Kept for old data. Logs is now built from user_sessions.
+f"""CREATE TABLE IF NOT EXISTS Logs(
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
     branch_id INT NULL,
@@ -308,7 +308,7 @@ f"""CREATE TABLE IF NOT EXISTS attendance (
     check_in TIME NULL,
     check_out TIME NULL,
     status VARCHAR(20) DEFAULT 'present',
-    UNIQUE KEY uq_attendance (user_id, `date`),
+    UNIQUE KEY uq_Logs(user_id, `date`),
     CONSTRAINT fk_att_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_att_branch FOREIGN KEY (branch_id)

@@ -28,7 +28,7 @@ def check_password(stored, pw):
 
 
 def verify_user(identifier, password):
-    """Returns (user, status). status: ok | bad | unverified | suspended | disabled"""
+    """Returns (user, status). status: ok | bad | unverified | pending | rejected | suspended | disabled"""
     ident = (identifier or '').strip().lower()
     c = get_db()
     u = c.execute('''
@@ -52,6 +52,10 @@ def verify_user(identifier, password):
     c.close()
     if not u['email_verified']:
         return u, 'unverified'
+    if u['approval'] == 'pending':
+        return u, 'pending'
+    if u['approval'] == 'rejected':
+        return u, 'rejected'
     if u['business_status'] == 'suspended' and not u['is_super']:
         return u, 'suspended'
     if not u['active']:

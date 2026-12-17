@@ -1,12 +1,32 @@
 {% extends 'auth_base.html' %}
 {% block title %}Create account{% endblock %}
 {% block body %}
-<h2>Create your business account</h2>
+<style>
+  .modes{display:grid;gap:8px;margin-bottom:6px}
+  .mode{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border);border-radius:10px;cursor:pointer;margin:0;text-transform:none;letter-spacing:0;font-size:.85rem;color:var(--text)}
+  .mode input{width:auto;margin-top:3px}
+  .mode small{display:block;color:var(--text-2);font-size:.75rem;margin-top:2px}
+  .mode:has(input:checked){border-color:var(--amber)}
+</style>
+<h2>Create your account</h2>
 <p class="sub">We will email you a code to verify your address.</p>
 <form method="POST">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <label>Business name</label>
-  <input name="business_name" required maxlength="80" value="{{ f.get('business_name','') }}">
+  <div class="modes">
+    <label class="mode"><input type="radio" name="mode" value="new" {% if f.get('mode','new') != 'join' %}checked{% endif %}>
+      <span><b>Open a new business</b><small>I own a shop and want my own system</small></span></label>
+    <label class="mode"><input type="radio" name="mode" value="join" {% if f.get('mode') == 'join' %}checked{% endif %}>
+      <span><b>Join a business</b><small>I work for a business that already uses Noddy Store POS</small></span></label>
+  </div>
+  <div id="new-fields">
+    <label>Business name</label>
+    <input name="business_name" maxlength="80" value="{{ f.get('business_name','') }}">
+  </div>
+  <div id="join-fields">
+    <label>Business code</label>
+    <input name="join_code" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="e.g. K7M2X9QA" value="{{ f.get('join_code','') }}">
+    <div class="hint">Ask the business owner. It is shown on their Requests page. They approve you and choose your role.</div>
+  </div>
   <label>Your full name</label>
   <input name="full_name" required maxlength="120" value="{{ f.get('full_name','') }}" autocomplete="name">
   <label>Email</label>
@@ -21,4 +41,18 @@
   <button class="btn" type="submit">Create account</button>
 </form>
 <div class="links"><span>Already registered?</span><a href="/login">Sign in</a></div>
+<script>
+(function () {
+    var radios = document.querySelectorAll('input[name="mode"]');
+    var nf = document.getElementById('new-fields'), jf = document.getElementById('join-fields');
+    var bn = nf.querySelector('input'), jc = jf.querySelector('input');
+    function sync() {
+        var join = document.querySelector('input[name="mode"]:checked').value === 'join';
+        nf.style.display = join ? 'none' : ''; jf.style.display = join ? '' : 'none';
+        bn.required = !join; jc.required = join;
+    }
+    radios.forEach(function (r) { r.addEventListener('change', sync); });
+    sync();
+})();
+</script>
 {% endblock %}

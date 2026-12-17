@@ -3,10 +3,10 @@
     var DICT = {
         // ── menu ──
         'Main': 'Mkuu', 'Dashboard': 'Dashibodi', 'POS Terminal': 'Kituo cha Mauzo', 'Inventory': 'Bidhaa na Stoo',
-        'Products': 'Bidhaa', 'Stock Levels': 'Viwango vya Stoo', 'Categories': 'Kategoria', 'Departments': 'Idara',
+        'Products': 'Bidhaa', 'Inventory Levels': 'Viwango vya Stoo', 'Categories': 'Kategoria', 'Departments': 'Idara',
         'Sales': 'Mauzo', 'Sales History': 'Historia ya Mauzo', 'Customers': 'Wateja', 'Expenses': 'Matumizi',
         'Mobile Money': 'Pesa za Simu', 'Reports': 'Ripoti', 'Reports & P&L': 'Ripoti na Faida/Hasara',
-        'Management': 'Usimamizi', 'Staff': 'Wafanyakazi', 'Performance': 'Utendaji', 'Attendance': 'Mahudhurio',
+        'Management': 'Usimamizi', 'Staff': 'Wafanyakazi', 'Performance': 'Utendaji', 'logs': 'Mahudhurio',
         'Branches': 'Matawi', 'Branch Overview': 'Muhtasari wa Matawi', 'Users': 'Watumiaji',
         'My Account': 'Akaunti Yangu', 'Platform': 'Jukwaa', 'All Accounts': 'Akaunti Zote', 'Sign Out': 'Toka',
         'Switch to phone layout': 'Tumia mpangilio wa simu', 'Switch to PC layout': 'Tumia mpangilio wa kompyuta',
@@ -57,8 +57,8 @@
         'Sell price': 'Bei ya kuuza', 'Margin': 'Kiwango cha faida', 'Update stock': 'Sasisha stoo',
         'Adjust stock': 'Rekebisha stoo', 'Add stock (restock)': 'Ongeza stoo', 'Remove stock': 'Punguza stoo',
         'Add product': 'Ongeza bidhaa', 'Barcode': 'Msimbo pau', 'Unit': 'Kipimo', 'Min': 'Chini',
-        // ── staff, attendance, users ──
-        'Staff Management': 'Usimamizi wa Wafanyakazi', 'Employees, attendance and salaries': 'Wafanyakazi, mahudhurio na mishahara',
+        // ── staff, Logs, users ──
+        'Staff Management': 'Usimamizi wa Wafanyakazi', 'Employees, Logs and salaries': 'Wafanyakazi, mahudhurio na mishahara',
         'Total Staff': 'Jumla ya Wafanyakazi', 'Signed In Today': 'Walioingia Leo',
         'Monthly Salary Bill': 'Mshahara wa Mwezi', 'Staff Recommendation': 'Pendekezo la Wafanyakazi',
         'Staff List': 'Orodha ya Wafanyakazi', 'Account': 'Akaunti', 'Right Now': 'Sasa hivi',
@@ -120,7 +120,13 @@
         'Sale voided. Stock has been returned.': 'Mauzo yamebatilishwa. Stoo imerudishwa.',
         'Enter a short reason for voiding this sale.': 'Weka sababu fupi ya kubatilisha mauzo haya.',
         'You cannot void this sale.': 'Huwezi kubatilisha mauzo haya.',
-        'This sale is already voided.': 'Mauzo haya yameshabatilishwa.'
+        'This sale is already voided.': 'Mauzo haya yameshabatilishwa.',
+        'Inventory Levels': 'Viwango vya Bidhaa', 'Inventory history': 'Historia ya bidhaa', 'Logs': 'Kumbukumbu',
+        'Log Records': 'Rekodi za Kumbukumbu', 'Requests': 'Maombi', 'Access requests': 'Maombi ya kujiunga',
+        'Approve': 'Kubali', 'Reject': 'Kataa', 'Waiting for approval': 'Yanasubiri idhini',
+        'Your business code': 'Msimbo wa biashara yako', 'New code': 'Msimbo mpya',
+        'Open a new business': 'Fungua biashara mpya', 'Join a business': 'Jiunge na biashara',
+        'Business code': 'Msimbo wa biashara', 'Earlier decisions': 'Maamuzi ya awali',
     };
     var RULES = [
         [/^(\d+) records?$/, 'rekodi $1'], [/^(\d+) transactions?$/, 'miamala $1'],
@@ -128,7 +134,7 @@
         [/^([\d.]+)% of revenue$/, '$1% ya mapato'], [/^([\d.]+)% of total$/, '$1% ya jumla'],
         [/^([▲▼]) (\d+)% vs yesterday$/, '$1 $2% kuliko jana'],
         [/^Today's Profit & Loss — (.+)$/, 'Faida na Hasara ya Leo — $1'],
-        [/^Attendance Records — (.+)$/, 'Rekodi za Mahudhurio — $1'],
+        [/^Log Records — (.+)$/, 'Rekodi za Mahudhurio — $1'],
         [/^Low stock — (\d+) products? need restocking$/, 'Stoo ndogo — bidhaa $1 zinahitaji kuongezwa'],
         [/^(\d+) left · min (\d+)$/, '$1 zimebaki · kiwango cha chini $2'],
         [/^Gross margin ([\d.]+)%$/, 'Margin ya jumla $1%']

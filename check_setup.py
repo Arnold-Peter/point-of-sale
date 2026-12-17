@@ -5,6 +5,7 @@ import sys
 import traceback
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+os.environ['NODDY_SKIP_DB'] = '1'   
 OK, BAD = '  OK   ', '  FAIL '
 problems = []
 
@@ -24,13 +25,13 @@ def read(path):
 
 
 print('\n1. Files')
-py = ['app.py', 'auth.py', 'config.py', 'database.py', 'mailer.py', 'migrations.py', 'security.py']
+py = ['app.py', 'auth.py', 'config.py', 'database.py', 'mailer.py', 'migrations.py', 'security.py','features.py']
 tpl = ['base.html', 'auth_base.html', '_icons.html', '_components.html', 'login.html', 'signup.html',
        'verify_email.html', 'forgot_password.html', 'reset_password.html', 'account.html', 'platform.html',
        'dashboard.html', 'pos.html', 'users.html', 'customers.html', 'sale_detail.html', 'stock.html',
        'reports.html', 'expenses.html', 'branch_overview.html', 'staff.html', 'staff_performance.html',
        'attendance.html', 'products.html', 'edit_product.html', 'categories.html', 'departments.html',
-       'branches.html', 'sales.html', 'mobile_money.html']
+       'branches.html', 'sales.html', 'mobile_money.html','requests.html']
 for f in py:
     say(os.path.exists(os.path.join(ROOT, f)), f)
 for f in tpl:
@@ -104,7 +105,7 @@ cust = {'id': 1, 'full_name': 'Asha', 'phone': '0700', 'email': 'a@b.com', 'debi
 user = {'id': 2, 'full_name': 'Juma', 'username': 'juma', 'role': 'cashier', 'branch_id': 1, 'active': 1,
         'created_at': '2026-12-01 10:00:00', 'branch_name': 'Main', 'is_online': 1}
 staff = {'id': 2, 'full_name': 'Juma', 'role': 'cashier', 'active': 1, 'branch_name': 'Main', 'salary': 0,
-         'salary_paid': 0, 'attendance_days': 3, 'is_online': 0}
+         'salary_paid': 0, 'logs_days': 3, 'is_online': 0}
 biz_row = {'id': 2, 'name': 'Shop', 'phone': '0700', 'email': 'a@b.com', 'status': 'active',
            'created_at': '2026-12-01 10:00:00', 'owner_name': 'Asha', 'users_count': 3, 'branches_count': 1,
            'last_active': '2026-12-01 10:00:00', 'online_now': 1}
@@ -127,7 +128,7 @@ CASES = {
     'sale_detail.html': {'sale': sale, 'items': [{'product_name': 'Soap', 'quantity': 2, 'unit': 'pcs',
                                                   'unit_price': 1500, 'total_price': 3000}]},
     'attendance.html': {'records': [], 'month': '2026-12', 'online': [], 'today_present': 0, 'today_hours': '0h 00m'},
-    'staff.html': {'staff_list': [staff], 'branches': [branch], 'salary_total': 0, 'attendance_today': 1,
+    'staff.html': {'staff_list': [staff], 'branches': [branch], 'salary_total': 0, 'logs_today': 1,
                    'recommendation': {'status': 'optimal', 'message': 'ok', 'current': 1, 'recommended': 1, 'avg_txns': 5}},
 }
 for name, ctx in CASES.items():

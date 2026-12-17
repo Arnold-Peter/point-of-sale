@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% from '_icons.html' import icon %}
-{% block title %}Stock Levels — Noddy Store POS{% endblock %}
+{% block title %}Inventory Levels — Noddy Store POS{% endblock %}
 {% block extra_css %}{% include '_components.html' %}{% endblock %}
 
 {% block content %}
@@ -9,9 +9,9 @@
 {% for p in all_stock %}{% set ns.value = ns.value + (p.buying_price * p.stock_qty) %}{% endfor %}
 
 <div class="page-header">
-    <div><h2>Stock Levels</h2><p>Monitor and manage your inventory</p></div>
+    <div><h2>Inventory Levels</h2><p>Monitor and manage your inventory</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-        {% if mgr %}<a href="/stock/history" class="btn btn-secondary">Stock history</a>{% endif %}
+        {% if mgr %}<a href="/stock/history" class="btn btn-secondary">Inventory history</a>{% endif %}
         <a href="/products" class="btn btn-secondary">Manage products</a>
     </div>
 </div>

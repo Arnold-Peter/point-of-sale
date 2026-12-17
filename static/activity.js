@@ -74,7 +74,7 @@
                 if (!logo) return;
                 if (!badge) {
                     badge = document.createElement('a');
-                    badge.href = '/staff/attendance/report';
+                    badge.href = '/staff/logs/report';
                     badge.className = 'online-badge';
                     logo.appendChild(badge);
                 }

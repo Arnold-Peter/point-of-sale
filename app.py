@@ -1544,7 +1544,7 @@ def report_pdf():
     return redirect(url_for('reports'))
 
 
-# ═══════════════════ staff / attendance / performance ═══════════════════
+# ═══════════════════ staff / Logs / performance ═══════════════════
 def get_staff_recommendation():
     be = bf('branch_id')
     avg = db().execute(f'''SELECT AVG(t.c) FROM (SELECT COUNT(*) AS c FROM sales
@@ -1569,7 +1569,7 @@ def staff():
           COALESCE((SELECT sal.amount FROM salaries sal WHERE sal.user_id=u.id AND sal.`month`=DATE_FORMAT(NOW(),'%Y-%m')),0) AS salary,
           COALESCE((SELECT sal.paid FROM salaries sal WHERE sal.user_id=u.id AND sal.`month`=DATE_FORMAT(NOW(),'%Y-%m')),0) AS salary_paid,
           (SELECT COUNT(DISTINCT DATE(ss.login_at)) FROM user_sessions ss WHERE ss.user_id=u.id
-             AND ss.login_at >= DATE_FORMAT(CURDATE(),'%Y-%m-01')) AS attendance_days,
+             AND ss.login_at >= DATE_FORMAT(CURDATE(),'%Y-%m-01')) AS logs_days,
           EXISTS(SELECT 1 FROM user_sessions s WHERE s.user_id=u.id AND {ACTIVE_SQL}) AS is_online
         FROM users u LEFT JOIN branches b ON u.branch_id=b.id
         WHERE u.role<>'admin' {bu} ORDER BY u.full_name''').fetchall()
@@ -1578,7 +1578,7 @@ def staff():
                           WHERE ss.login_at >= CURDATE() AND u.role<>'admin' {bu}''').fetchone()[0]
     return render_template('staff.html', staff_list=rows, branches=branch_list(),
                            recommendation=get_staff_recommendation(), salary_total=sal_total,
-                           attendance_today=today)
+                           logs_today=today)
 
 
 @app.route('/staff/salary/set', methods=['POST'])
@@ -1623,8 +1623,8 @@ def worked_seconds(spans):
     return int(max(0, total + ((ce - cs).total_seconds() if ce is not None else 0)))
 
 
-@app.route('/staff/attendance/report')
-def attendance_report():
+@app.route('/staff/logs/report')
+def logs_report():
     now = datetime.now()
     month = request.args.get('month', now.strftime('%Y-%m'))[:7]
     first, c = month + '-01', db()
@@ -1780,6 +1780,8 @@ def api_product(barcode):
                         'stock': p['stock_qty'], 'unit': p['unit']})
     return jsonify({'found': False})
 
+import features
+features.register(app, globals())
 
 # ═══════════════════ start ═══════════════════
 if __name__ == '__main__':

@@ -1,9 +1,9 @@
 {% extends 'base.html' %}
-{% block title %}Attendance — Noddy Store{% endblock %}
+{% block title %}Logs— Noddy Store{% endblock %}
 {% block content %}
 <div class="page-header">
     <div>
-        <h2>Attendance</h2>
+        <h2>Logs</h2>
         <p>Recorded automatically when staff sign in and out. 30 minutes without activity counts as signed out.</p>
     </div>
     <a href="/staff" class="btn btn-secondary">← Staff</a>
@@ -70,7 +70,7 @@
 
 <div class="card">
     <div class="card-header">
-        <h3>Attendance Records — {{ month }}</h3>
+        <h3>Log Records — {{ month }}</h3>
         <span style="color:#888;font-size:0.78rem">{{ records|length }} records</span>
     </div>
     <table>
@@ -95,7 +95,7 @@
             </tr>
             {% else %}
             <tr><td colspan="7" style="text-align:center;color:#555;padding:28px">
-                No attendance for {{ month }} yet. It appears here as soon as staff sign in.
+                No Logs for {{ month }} yet. It appears here as soon as staff sign in.
             </td></tr>
             {% endfor %}
         </tbody>

@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block title %}Requests — Noddy Store POS{% endblock %}
+{% block extra_css %}{% include '_components.html' %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h2>Access requests</h2>
+        <p>People who created an account for your business. Choose their role and branch, then approve.</p></div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h3>Your business code</h3></div>
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <div style="font-family:monospace;font-size:1.6rem;letter-spacing:4px;font-weight:700">{{ join_code or '—' }}</div>
+        <form method="POST" action="/account/join-code" onsubmit="return confirm('Make a new code? The old code will stop working.')">
+            <button class="btn btn-secondary btn-sm" type="submit">New code</button>
+        </form>
+    </div>
+    <p class="muted small" style="margin-top:8px">Give this code to your staff. On the sign-up page they choose
+        "Join a business" and enter it. Their request then appears below.</p>
+</div>
+
+<div class="card {{ 'warn-edge' if pending else '' }}">
+    <div class="card-header"><h3>Waiting for approval ({{ pending|length }})</h3></div>
+    <table>
+        <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Requested</th><th>Role and branch</th></tr></thead>
+        <tbody>
+            {% for r in pending %}
+            <tr>
+                <td><strong>{{ r.full_name }}</strong></td>
+                <td>{{ r.email }}</td>
+                <td class="muted">{{ r.phone or '—' }}</td>
+                <td class="muted">{{ r.created_at }}</td>
+                <td>
+                    <form method="POST" action="/requests/{{ r.id }}/decide" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                        <select name="role" required>
+                            <option value="cashier">Cashier</option>
+                            <option value="manager">Manager</option>
+                        </select>
+                        <select name="branch_id" required>
+                            {% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
+                        </select>
+                        <button class="btn btn-primary btn-sm" name="action" value="approve" type="submit">Approve</button>
+                        <button class="btn btn-danger btn-sm" name="action" value="reject" type="submit" formnovalidate
+                                onclick="return confirm('Decline this request?')">Reject</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty">No requests waiting.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <div class="card-header"><h3>Earlier decisions</h3></div>
+    <table>
+        <thead><tr><th>Name</th><th>Email</th><th>Decision</th><th>Role</th><th>Branch</th><th>By</th><th>When</th></tr></thead>
+        <tbody>
+            {% for h in history %}
+            <tr>
+                <td><strong>{{ h.full_name }}</strong></td>
+                <td class="muted">{{ h.email }}</td>
+                <td><span class="badge {{ 'badge-success' if h.status == 'approved' else 'badge-danger' }}">{{ h.status|capitalize }}</span></td>
+                <td>{{ h.role_assigned|capitalize if h.role_assigned else '—' }}</td>
+                <td>{{ h.branch_name or '—' }}</td>
+                <td class="muted">{{ h.decided_by_name or '—' }}</td>
+                <td class="muted">{{ h.decided_at or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="empty">Nothing yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
