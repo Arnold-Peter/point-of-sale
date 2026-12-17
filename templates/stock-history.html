@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}Stock History — Noddy Store POS{% endblock %}
+{% block extra_css %}{% include '_components.html' %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h2>Stock history</h2><p>Every change to your stock, with who made it and why (latest 300)</p></div>
+    <a href="/stock" class="btn btn-secondary">← Stock levels</a>
+</div>
+
+<div class="filter-bar">
+    <form method="GET" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+        <div><span class="filter-label">Product</span>
+            <select name="product">
+                <option value="">All products</option>
+                {% for p in prods %}<option value="{{ p.id }}" {% if selected == p.id|string %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+            </select></div>
+        <button type="submit" class="btn btn-secondary">Filter</button>
+    </form>
+</div>
+
+<div class="card">
+    <table>
+        <thead><tr><th>When</th><th>Product</th><th>Branch</th><th>Type</th><th>Change</th><th>Stock after</th><th>Reason</th><th>Note</th><th>By</th></tr></thead>
+        <tbody>
+            {% for r in rows %}
+            <tr>
+                <td class="muted">{{ r.created_at }}</td>
+                <td><strong>{{ r.product_name }}</strong></td>
+                <td>{{ r.branch_name or '—' }}</td>
+                <td><span class="badge badge-info">{{ labels.get(r.movement_type, r.movement_type) }}</span></td>
+                <td><strong>{{ '+' if r.qty_change > 0 else '' }}{{ r.qty_change }}</strong></td>
+                <td>{{ r.qty_after }}</td>
+                <td>{{ r.reason or '—' }}</td>
+                <td class="muted">{{ r.note or '' }}</td>
+                <td class="muted">{{ r.user_name or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="9" class="empty">No stock changes recorded yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

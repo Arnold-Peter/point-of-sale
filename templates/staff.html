@@ -1,145 +1,106 @@
 {% extends 'base.html' %}
-{% block title %}Staff Management — Noddy Store{% endblock %}
+{% from '_icons.html' import icon %}
+{% block title %}Staff — Noddy Store POS{% endblock %}
+{% block extra_css %}{% include '_components.html' %}{% endblock %}
+
 {% block content %}
+{% set owner = session.role == 'admin' %}
 <div class="page-header">
-    <div>
-        <h2>Staff Management</h2>
-        <p>Employees, attendance and salaries</p>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <div><h2>Staff Management</h2><p>Employees, attendance and salaries</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
         <a href="/staff/attendance/report" class="btn btn-secondary">Attendance</a>
         <a href="/staff/performance" class="btn btn-secondary">Performance</a>
-        {% if session.role == 'admin' %}<a href="/users" class="btn btn-primary">+ Add Staff</a>{% endif %}
+        {% if owner %}<a href="/users" class="btn btn-primary">Add staff</a>{% endif %}
     </div>
 </div>
 
-<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px;">
-    <div class="stat-card">
-        <div class="stat-icon" style="background:#0d1a2a">👥</div>
-        <div class="stat-info">
-            <div class="number" style="color:#4a9eff">{{ staff_list|length }}</div>
-            <div class="label">Total Staff</div>
-        </div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon" style="background:#0d2a1a">✅</div>
-        <div class="stat-info">
-            <div class="number" style="color:#00ff88">{{ attendance_today }}</div>
-            <div class="label">Signed In Today</div>
-        </div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-icon" style="background:#2a1a00">💰</div>
-        <div class="stat-info">
-            <div class="number" style="color:#f39c12;font-size:1.1rem">TZS {{ "{:,.0f}".format(salary_total) }}</div>
-            <div class="label">Monthly Salary Bill</div>
-        </div>
-    </div>
-    <div class="stat-card"
-         style="border-color:{% if recommendation.status=='optimal' %}#27ae60{% elif recommendation.status=='increase' %}#e94560{% else %}#f39c12{% endif %}">
-        <div class="stat-icon"
-             style="background:{% if recommendation.status=='optimal' %}#0d2a1a{% elif recommendation.status=='increase' %}#2a0d0d{% else %}#2a1a00{% endif %}">
-            {% if recommendation.status=='optimal' %}✅{% elif recommendation.status=='increase' %}📈{% else %}📉{% endif %}
-        </div>
-        <div class="stat-info">
-            <div class="number"
-                 style="font-size:1rem;color:{% if recommendation.status=='optimal' %}#00ff88{% elif recommendation.status=='increase' %}#e94560{% else %}#f39c12{% endif %}">
-                {{ recommendation.status|upper }}
-            </div>
-            <div class="label">Staff Recommendation</div>
-        </div>
-    </div>
+<div class="kpi-grid three">
+    <div class="stat-card"><div class="stat-icon">{{ icon('user') }}</div>
+        <div class="stat-info"><div class="number">{{ staff_list|length }}</div><div class="label">Total Staff</div></div></div>
+    <div class="stat-card"><div class="stat-icon">{{ icon('calendar') }}</div>
+        <div class="stat-info"><div class="number">{{ attendance_today }}</div><div class="label">Signed In Today</div></div></div>
+    <div class="stat-card"><div class="stat-icon">{{ icon('wallet') }}</div>
+        <div class="stat-info"><div class="number">TZS {{ "{:,.0f}".format(salary_total) }}</div><div class="label">Monthly Salary Bill</div></div></div>
 </div>
 
-<div class="card" style="border-color:{% if recommendation.status=='optimal' %}#27ae60{% elif recommendation.status=='increase' %}#e94560{% else %}#f39c12{% endif %}">
-    <div class="card-header">
-        <h3>🤖 Staff Recommendation</h3>
-        <span style="color:#888;font-size:0.78rem">Based on the last 30 days of transactions</span>
-    </div>
-    <div style="display:flex;gap:20px;align-items:center;flex-wrap:wrap;">
-        <p style="flex:1;min-width:200px;font-size:0.88rem;color:#ccc;line-height:1.6">{{ recommendation.message }}</p>
-        <div style="display:flex;gap:18px;">
-            <div style="text-align:center;"><div style="font-size:1.8rem;font-weight:700;color:#4a9eff">{{ recommendation.current }}</div>
-                <div style="font-size:0.72rem;color:#888;text-transform:uppercase">Current</div></div>
-            <div style="text-align:center;"><div style="font-size:1.8rem;font-weight:700;color:#f39c12">{{ recommendation.recommended }}</div>
-                <div style="font-size:0.72rem;color:#888;text-transform:uppercase">Recommended</div></div>
-            <div style="text-align:center;"><div style="font-size:1.8rem;font-weight:700;color:#888">{{ recommendation.avg_txns }}</div>
-                <div style="font-size:0.72rem;color:#888;text-transform:uppercase">Avg Daily Txns</div></div>
-        </div>
+<div class="card">
+    <div class="card-header"><h3>Staff Recommendation</h3></div>
+    <div class="note {{ 'good' if recommendation.status == 'optimal' else 'warn' }}">
+        <div class="note-title">{{ recommendation.current }} staff now · {{ recommendation.recommended }} suggested · {{ recommendation.avg_txns }} average sales a day</div>
+        <div class="note-text">{{ recommendation.message }}</div>
     </div>
 </div>
 
 <div class="card">
-    <div class="card-header"><h3>Staff List</h3></div>
+    <div class="card-header"><h3>Staff List</h3><span class="muted small">{{ staff_list|length }}</span></div>
     <table>
-        <thead>
-            <tr><th>Name</th><th>Role</th><th>Branch</th><th>Account</th><th>Right Now</th>
-                <th>Days Present</th><th>Salary (this month)</th><th>Actions</th></tr>
-        </thead>
+        <thead><tr><th>Name</th><th>Role</th><th>Branch</th><th>Right Now</th><th>Days Present</th><th>Salary (this month)</th>{% if owner %}<th></th>{% endif %}</tr></thead>
         <tbody>
             {% for s in staff_list %}
             <tr>
-                <td><strong>{{ s.full_name }}</strong></td>
-                <td><span class="badge badge-{% if s.role=='manager' %}warning{% else %}info{% endif %}">{{ s.role }}</span></td>
+                <td><strong>{{ s.full_name }}</strong>{% if not s.active %} <span class="badge badge-danger">Disabled</span>{% endif %}</td>
+                <td><span class="badge badge-info">{{ s.role|capitalize }}</span></td>
                 <td>{{ s.branch_name or '—' }}</td>
-                <td><span class="badge badge-{% if s.active %}success{% else %}danger{% endif %}">{% if s.active %}Enabled{% else %}Disabled{% endif %}</span></td>
+                <td>{% if s.is_online %}<span class="badge badge-success">Online</span>{% else %}<span class="badge badge-info">Offline</span>{% endif %}</td>
+                <td>{{ s.attendance_days }}</td>
                 <td>
-                    {% if s.is_online %}<span class="badge badge-success">🟢 Online</span>
-                    {% else %}<span class="badge badge-danger" style="background:#1e1e3a;color:#888">⚪ Offline</span>{% endif %}
+                    {% if s.salary > 0 %}TZS {{ "{:,.0f}".format(s.salary) }}
+                        {% if s.salary_paid %}<span class="badge badge-success">Paid</span>{% endif %}
+                    {% else %}<span class="muted">Not set</span>{% endif %}
                 </td>
-                <td style="text-align:center">{{ s.attendance_days }} days</td>
-                <td>
-                    {% if s.salary > 0 %}
-                    <span style="color:#f39c12">TZS {{ "{:,.0f}".format(s.salary) }}</span>
-                    {% if s.salary_paid %}<span class="badge badge-success">Paid</span>{% endif %}
-                    {% else %}<span style="color:#555">Not set</span>{% endif %}
-                </td>
-                <td>
-                    <button class="btn btn-secondary btn-sm"
-                            onclick="openSalary({{ s.id }},'{{ s.full_name|replace("'", "") }}',{{ s.salary }})">Set Salary</button>
+                {% if owner %}
+                <td style="white-space:nowrap">
+                    <button type="button" class="btn btn-secondary btn-sm salary-btn"
+                            data-id="{{ s.id }}" data-name="{{ s.full_name }}" data-salary="{{ s.salary }}">Set Salary</button>
                     {% if s.salary > 0 and not s.salary_paid %}
                     <form method="POST" action="/staff/salary/pay/{{ s.id }}" style="display:inline"
-                          onsubmit="return confirm('Pay salary for {{ s.full_name|replace("'", "") }}?')">
+                          onsubmit="return confirm('Pay this month\'s salary and record it as an expense?')">
                         <button class="btn btn-primary btn-sm">Pay</button>
                     </form>
                     {% endif %}
                 </td>
+                {% endif %}
             </tr>
             {% else %}
-            <tr><td colspan="8" style="text-align:center;color:#555;padding:24px">No staff yet. Add users first.</td></tr>
+            <tr><td colspan="7" class="empty">No staff yet.{% if owner %} <a href="/users" style="text-decoration:underline">Add your first staff member</a>.{% endif %}</td></tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
 
+{% if owner %}
 <div class="modal-overlay" id="salaryModal">
     <div class="modal">
-        <h2>Set Monthly Salary</h2>
-        <p id="salary-name" style="color:#888;margin-bottom:16px;font-size:0.85rem;"></p>
+        <h2>Set Salary</h2>
+        <p id="salary-name" class="muted small" style="margin-bottom:14px"></p>
         <form method="POST" action="/staff/salary/set">
-            <input type="hidden" name="user_id" id="salary-user-id"/>
-            <div class="form-group">
-                <label>Monthly Salary (TZS) *</label>
-                <input type="number" name="amount" id="salary-amount" required step="1000" min="0"/>
-            </div>
+            <input type="hidden" name="user_id" id="salary-uid">
+            <div class="form-group"><label>Monthly salary (TZS)</label>
+                <input type="number" name="amount" id="salary-amount" min="0" step="any" required></div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary"
-                        onclick="document.getElementById('salaryModal').classList.remove('show')">Cancel</button>
-                <button type="submit" class="btn btn-primary">Save Salary</button>
+                <button type="button" class="btn btn-secondary" id="salary-cancel">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
             </div>
         </form>
     </div>
 </div>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}
+{% if owner %}
 <script>
-function openSalary(id, name, current) {
-    document.getElementById('salary-user-id').value = id;
-    document.getElementById('salary-amount').value = current || '';
-    document.getElementById('salary-name').textContent =
-        'Staff: ' + name + ' | Current: TZS ' + current.toLocaleString();
-    document.getElementById('salaryModal').classList.add('show');
-}
+document.querySelectorAll('.salary-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+        document.getElementById('salary-uid').value = b.dataset.id;
+        document.getElementById('salary-name').textContent = 'Salary for: ' + b.dataset.name;   // text only
+        document.getElementById('salary-amount').value = parseFloat(b.dataset.salary) || '';
+        document.getElementById('salaryModal').classList.add('show');
+    });
+});
+document.getElementById('salary-cancel').addEventListener('click', function () {
+    document.getElementById('salaryModal').classList.remove('show');
+});
 </script>
+{% endif %}
 {% endblock %}
