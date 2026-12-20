@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block title %}Roles — Noddy Store POS{% endblock %}
+{% block extra_css %}{% include '_components.html' %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h2>Roles</h2><p>Who has which role, and what each role can access.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a href="/requests" class="btn btn-secondary">Requests{% if pending %} ({{ pending }}){% endif %}</a>
+        <a href="/permissions" class="btn btn-primary">Permissions</a>
+    </div>
+</div>
+
+<div class="notes" style="margin-bottom:16px">
+    <div class="note good">
+        <div class="note-title">Owner · {{ counts.get('admin', 0) }}</div>
+        <div class="note-text">Everything in the business, including:</div>
+        <ul style="margin:6px 0 0 18px;font-size:.8rem;color:var(--text-2)">{% for t in owner_only %}<li>{{ t }}</li>{% endfor %}</ul>
+    </div>
+    {% for role, label in [('manager', 'Manager'), ('cashier', 'Cashier')] %}
+    <div class="note">
+        <div class="note-title">{{ label }} · {{ counts.get(role, 0) }}</div>
+        <div class="note-text">Can access:</div>
+        <ul style="margin:6px 0 0 18px;font-size:.8rem;color:var(--text-2)">
+            {% for l in role_perms[role] %}<li>{{ l }}</li>{% else %}<li>Nothing yet. Open Permissions to choose.</li>{% endfor %}
+        </ul>
+    </div>
+    {% endfor %}
+</div>
+
+<div class="card">
+    <div class="card-header"><h3>People</h3><span class="muted small">{{ people|length }}</span></div>
+    <table>
+        <thead><tr><th>Name</th><th>Email or username</th><th>Role</th><th>Branch</th><th>Change role and branch</th></tr></thead>
+        <tbody>
+            {% for p in people %}
+            <tr>
+                <td><strong>{{ p.full_name }}</strong>{% if not p.active %} <span class="badge badge-danger">Disabled</span>{% endif %}</td>
+                <td class="muted">{{ p.email or p.username }}</td>
+                <td><span class="badge badge-info">{{ 'Owner' if p.role == 'admin' else p.role|capitalize }}</span></td>
+                <td>{{ p.branch_name or '—' }}</td>
+                <td>
+                    {% if p.is_super or p.id == p.owner_id or p.id == session.user_id %}
+                    <span class="muted small">Cannot be changed here</span>
+                    {% else %}
+                    <form method="POST" action="/roles/{{ p.id }}/change" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                        <select name="role" required>
+                            <option value="manager" {% if p.role == 'manager' %}selected{% endif %}>Manager</option>
+                            <option value="cashier" {% if p.role == 'cashier' %}selected{% endif %}>Cashier</option>
+                        </select>
+                        <select name="branch_id" required>
+                            {% for b in branches %}<option value="{{ b.id }}" {% if b.id == p.branch_id %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+                        </select>
+                        <button class="btn btn-secondary btn-sm" type="submit">Save</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty">No people yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

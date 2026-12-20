@@ -25,13 +25,13 @@ def read(path):
 
 
 print('\n1. Files')
-py = ['app.py', 'auth.py', 'config.py', 'database.py', 'mailer.py', 'migrations.py', 'security.py','features.py']
+py = ['app.py', 'auth.py', 'config.py', 'database.py', 'mailer.py', 'migrations.py', 'security.py','features.py','teams.py']
 tpl = ['base.html', 'auth_base.html', '_icons.html', '_components.html', 'login.html', 'signup.html',
        'verify_email.html', 'forgot_password.html', 'reset_password.html', 'account.html', 'platform.html',
        'dashboard.html', 'pos.html', 'users.html', 'customers.html', 'sale_detail.html', 'stock.html',
        'reports.html', 'expenses.html', 'branch_overview.html', 'staff.html', 'staff_performance.html',
        'attendance.html', 'products.html', 'edit_product.html', 'categories.html', 'departments.html',
-       'branches.html', 'sales.html', 'mobile_money.html','requests.html']
+       'branches.html', 'sales.html', 'mobile_money.html','requests.html','permissions.html','roles.html', 'groups.html', 'tasks.html']
 for f in py:
     say(os.path.exists(os.path.join(ROOT, f)), f)
 for f in tpl:

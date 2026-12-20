@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Permissions — Noddy Store POS{% endblock %}
+{% block extra_css %}{% include '_components.html' %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h2>Permissions</h2>
+        <p>Choose what each role can open and do. Changes apply straight away. Data stays limited to the person's own branch.</p></div>
+    <a href="/roles" class="btn btn-secondary">Roles</a>
+</div>
+
+<form method="POST" action="/permissions/save">
+    <div class="card">
+        <table>
+            <thead><tr><th>What they can do</th><th style="text-align:center">Owner</th>
+                <th style="text-align:center">Manager</th><th style="text-align:center">Cashier</th></tr></thead>
+            <tbody>
+                {% for heading, items in catalog %}
+                <tr><td colspan="4" style="background:var(--raised);font-weight:600">{{ heading }}</td></tr>
+                {% for key, label, eps, defaults in items %}
+                <tr>
+                    <td>{{ label }}</td>
+                    <td style="text-align:center"><input type="checkbox" checked disabled></td>
+                    <td style="text-align:center"><input type="checkbox" name="p_manager" value="{{ key }}" {% if key in sets.manager %}checked{% endif %}></td>
+                    <td style="text-align:center"><input type="checkbox" name="p_cashier" value="{{ key }}" {% if key in sets.cashier %}checked{% endif %}></td>
+                </tr>
+                {% endfor %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <div class="card-header"><h3>Only the owner can</h3></div>
+        <ul style="margin-left:18px;line-height:1.8;color:var(--text-2)">
+            {% for t in owner_only %}<li>{{ t }}</li>{% endfor %}
+        </ul>
+        <p class="muted small" style="margin-top:8px">These stay with the owner so nobody can give themselves more access.</p>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" type="submit" name="action" value="save">Save permissions</button>
+        <button class="btn btn-secondary" type="submit" name="action" value="reset"
+                onclick="return confirm('Go back to the standard permissions for managers and cashiers?')">Reset to standard</button>
+    </div>
+</form>
+{% endblock %}

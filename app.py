@@ -810,8 +810,6 @@ def api_leave():
 # ═══════════════════ dashboard ═══════════════════
 @app.route('/')
 def dashboard():
-    if session.get('role') == 'cashier':
-        return redirect(url_for('pos'))
     c = db()
     today = datetime.now().strftime('%Y-%m-%d')
     yday = (datetime.now() - dt.timedelta(days=1)).strftime('%Y-%m-%d')
@@ -1783,6 +1781,8 @@ def api_product(barcode):
 import features
 features.register(app, globals())
 
+import teams
+teams.register(app, globals())
 # ═══════════════════ start ═══════════════════
 if __name__ == '__main__':
     print('=' * 50 + '\n  NODDY STORE POS\n' + '=' * 50)

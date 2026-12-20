@@ -273,47 +273,56 @@
         </div>
         <p>{{ session.business_name }}</p>
     </div>
-    <nav style="flex:1;overflow-y:auto;">
-        {% set mgr = session.role in ('admin', 'manager') %}
-        {% if mgr %}
-        <div class="nav-section">Main</div>
+       <nav style="flex:1;overflow-y:auto;">
+        {% if can('dashboard') or can('pos') %}<div class="nav-section">Main</div>{% endif %}
+        {% if can('dashboard') %}
         <a href="/" class="nav-item {% if request.path=='/' %}active{% endif %}"><span class="icon">{{ icon('dashboard') }}</span> Dashboard</a>
         {% endif %}
+        {% if can('pos') %}
         <a href="/pos" class="nav-item {% if request.path=='/pos' %}active{% endif %}"><span class="icon">{{ icon('cart') }}</span> POS Terminal</a>
+        {% endif %}
 
+        {% if can('products_view') or can('inventory_view') or can('categories') %}
         <div class="nav-section">Inventory</div>
-        <a href="/products" class="nav-item {% if request.path.startswith('/products') %}active{% endif %}"><span class="icon">{{ icon('package') }}</span> Products</a>
-        <a href="/stock" class="nav-item {% if request.path=='/stock' %}active{% endif %}"><span class="icon">{{ icon('stock') }}</span> Inventory Levels</a>
-        {% if mgr %}
+        {% if can('products_view') %}<a href="/products" class="nav-item {% if request.path.startswith('/products') %}active{% endif %}"><span class="icon">{{ icon('package') }}</span> Products</a>{% endif %}
+        {% if can('inventory_view') %}<a href="/stock" class="nav-item {% if request.path.startswith('/stock') %}active{% endif %}"><span class="icon">{{ icon('stock') }}</span> Inventory Levels</a>{% endif %}
+        {% if can('categories') %}
         <a href="/categories" class="nav-item {% if request.path.startswith('/categories') %}active{% endif %}"><span class="icon">{{ icon('layers') }}</span> Categories</a>
         <a href="/departments" class="nav-item {% if request.path.startswith('/departments') %}active{% endif %}"><span class="icon">{{ icon('building') }}</span> Departments</a>
         {% endif %}
+        {% endif %}
 
+        {% if can('sales_history') or can('customers') or can('expenses') or can('mobile_money') %}
         <div class="nav-section">Sales</div>
-        <a href="/sales" class="nav-item {% if request.path.startswith('/sales') %}active{% endif %}"><span class="icon">{{ icon('receipt') }}</span> Sales History</a>
-        <a href="/customers" class="nav-item {% if request.path.startswith('/customers') %}active{% endif %}"><span class="icon">{{ icon('users') }}</span> Customers</a>
-        {% if mgr %}
-        <a href="/expenses" class="nav-item {% if request.path.startswith('/expenses') %}active{% endif %}"><span class="icon">{{ icon('wallet') }}</span> Expenses</a>
-        <a href="/mobile_money" class="nav-item {% if request.path.startswith('/mobile_money') %}active{% endif %}"><span class="icon">{{ icon('phone') }}</span> Mobile Money</a>
+        {% if can('sales_history') %}<a href="/sales" class="nav-item {% if request.path.startswith('/sales') %}active{% endif %}"><span class="icon">{{ icon('receipt') }}</span> Sales History</a>{% endif %}
+        {% if can('customers') %}<a href="/customers" class="nav-item {% if request.path.startswith('/customers') %}active{% endif %}"><span class="icon">{{ icon('users') }}</span> Customers</a>{% endif %}
+        {% if can('expenses') %}<a href="/expenses" class="nav-item {% if request.path.startswith('/expenses') %}active{% endif %}"><span class="icon">{{ icon('wallet') }}</span> Expenses</a>{% endif %}
+        {% if can('mobile_money') %}<a href="/mobile_money" class="nav-item {% if request.path.startswith('/mobile_money') %}active{% endif %}"><span class="icon">{{ icon('phone') }}</span> Mobile Money</a>{% endif %}
+        {% endif %}
+
+        {% if can('reports') %}
         <div class="nav-section">Reports</div>
         <a href="/reports" class="nav-item {% if request.path=='/reports' %}active{% endif %}"><span class="icon">{{ icon('trending') }}</span> Reports &amp; P&amp;L</a>
         {% endif %}
 
         <div class="nav-section">Management</div>
-        {% if mgr %}
-        <a href="/staff" class="nav-item {% if request.path=='/staff' %}active{% endif %}"><span class="icon">{{ icon('user') }}</span> Staff</a>
-        <a href="/staff/performance" class="nav-item {% if request.path=='/staff/performance' %}active{% endif %}"><span class="icon">{{ icon('award') }}</span> Performance</a>
+        {% if can('staff_view') %}<a href="/staff" class="nav-item {% if request.path=='/staff' %}active{% endif %}"><span class="icon">{{ icon('user') }}</span> Staff</a>{% endif %}
+        {% if can('performance') %}<a href="/staff/performance" class="nav-item {% if request.path=='/staff/performance' %}active{% endif %}"><span class="icon">{{ icon('award') }}</span> Performance</a>{% endif %}
+        {% if can('logs') %}<a href="/staff/attendance/report" class="nav-item {% if request.path=='/staff/attendance/report' %}active{% endif %}"><span class="icon">{{ icon('calendar') }}</span> Logs</a>{% endif %}
+        {% if can('groups_manage') %}<a href="/groups" class="nav-item {% if request.path.startswith('/groups') %}active{% endif %}"><span class="icon">{{ icon('users') }}</span> Groups</a>{% endif %}
+        {% if can('tasks') %}
+        {% set ot = open_tasks() %}
+        <a href="/tasks" class="nav-item {% if request.path.startswith('/tasks') %}active{% endif %}"><span class="icon">{{ icon('calendar') }}</span> My Tasks{% if ot %} <span class="badge badge-danger" style="margin-left:auto">{{ ot }}</span>{% endif %}</a>
         {% endif %}
-        <a href="/staff/logs/report" class="nav-item {% if request.path=='/staff/logs/report' %}active{% endif %}"><span class="icon">{{ icon('calendar') }}</span> logs</a>
-        {% if mgr %}
+        {% if can('branches_view') %}
         <a href="/branches" class="nav-item {% if request.path=='/branches' %}active{% endif %}"><span class="icon">{{ icon('pin') }}</span> Branches</a>
         <a href="/branch/overview" class="nav-item {% if request.path=='/branch/overview' %}active{% endif %}"><span class="icon">{{ icon('globe') }}</span> Branch Overview</a>
         {% endif %}
         {% if session.role == 'admin' %}
         <a href="/users" class="nav-item {% if request.path=='/users' %}active{% endif %}"><span class="icon">{{ icon('shield') }}</span> Users</a>
-        {% endif %}
-                {% if session.role == 'admin' %}
         <a href="/requests" class="nav-item {% if request.path.startswith('/requests') %}active{% endif %}"><span class="icon">{{ icon('users') }}</span> Requests{% if pending_requests %} <span class="badge badge-danger" style="margin-left:auto">{{ pending_requests }}</span>{% endif %}</a>
+        <a href="/roles" class="nav-item {% if request.path.startswith('/roles') %}active{% endif %}"><span class="icon">{{ icon('award') }}</span> Roles</a>
+        <a href="/permissions" class="nav-item {% if request.path.startswith('/permissions') %}active{% endif %}"><span class="icon">{{ icon('shield') }}</span> Permissions</a>
         {% endif %}
         <a href="/account" class="nav-item {% if request.path=='/account' %}active{% endif %}"><span class="icon">{{ icon('user') }}</span> My Account</a>
         {% if session.is_super %}
@@ -409,7 +418,7 @@
     document.title = document.title.replace(/Noddy Store(?! POS)/, 'Noddy Store POS');
 })();
 </script>
-<script src="{{ url_for('static', filename='prefs.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='prefs.js') }}?v=3"></script>
 <script src="{{ url_for('static', filename='activity.js') }}?v=5"></script>
 {% block extra_js %}{% endblock %}
 </body>

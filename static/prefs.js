@@ -127,6 +127,11 @@
         'Your business code': 'Msimbo wa biashara yako', 'New code': 'Msimbo mpya',
         'Open a new business': 'Fungua biashara mpya', 'Join a business': 'Jiunge na biashara',
         'Business code': 'Msimbo wa biashara', 'Earlier decisions': 'Maamuzi ya awali',
+        'Groups': 'Vikundi', 'Groups and tasks': 'Vikundi na kazi', 'My Tasks': 'Kazi Zangu', 'My tasks': 'Kazi zangu',
+        'Roles': 'Majukumu', 'Permissions': 'Ruhusa', 'New group': 'Kikundi kipya', 'New task': 'Kazi mpya',
+        'Assign task': 'Wape kazi', 'Mark done': 'Imekamilika', 'Undo': 'Tendua', 'To do': 'Za kufanya', 'Done': 'Zimekamilika',
+        'Overdue': 'Imechelewa', 'Members': 'Wanachama', 'Create group': 'Unda kikundi', 'Save permissions': 'Hifadhi ruhusa',
+        'Reset to standard': 'Rudisha kawaida', 'Only the owner can': 'Mmiliki pekee anaweza'
     };
     var RULES = [
         [/^(\d+) records?$/, 'rekodi $1'], [/^(\d+) transactions?$/, 'miamala $1'],

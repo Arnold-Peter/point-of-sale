@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}My Tasks — Noddy Store POS{% endblock %}
+{% block extra_css %}{% include '_components.html' %}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h2>My tasks</h2><p>Tasks given to you, or to a group you are in.</p></div>
+    {% if can('groups_manage') %}<a href="/groups" class="btn btn-secondary">Groups</a>{% endif %}
+</div>
+
+<div class="card {{ 'warn-edge' if todo else '' }}">
+    <div class="card-header"><h3>To do ({{ todo|length }})</h3></div>
+    <table>
+        <thead><tr><th>Task</th><th>From</th><th>Due</th><th></th></tr></thead>
+        <tbody>
+            {% for t in todo %}
+            <tr>
+                <td><strong>{{ t.title }}</strong>{% if t.details %}<div class="muted small">{{ t.details }}</div>{% endif %}
+                    {% if t.group_name %}<span class="badge badge-info">{{ t.group_name }}</span>{% endif %}</td>
+                <td class="muted">{{ t.by_name or '—' }}</td>
+                <td>{% if t.due_date %}{{ t.due_date }}{% if t.due_date < today %} <span class="chip down">Overdue</span>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
+                <td><form method="POST" action="/tasks/{{ t.id }}/done">
+                    <button class="btn btn-primary btn-sm" type="submit">Mark done</button></form></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="empty">Nothing to do. Well done!</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <div class="card-header"><h3>Done ({{ done|length }})</h3></div>
+    <table>
+        <thead><tr><th>Task</th><th>Done on</th><th></th></tr></thead>
+        <tbody>
+            {% for t in done %}
+            <tr>
+                <td>{{ t.title }}{% if t.group_name %} <span class="badge badge-info">{{ t.group_name }}</span>{% endif %}</td>
+                <td class="muted">{{ t.done_at }}</td>
+                <td><form method="POST" action="/tasks/{{ t.id }}/done">
+                    <input type="hidden" name="action" value="undo">
+                    <button class="btn btn-secondary btn-sm" type="submit">Undo</button></form></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="empty">No finished tasks yet.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
