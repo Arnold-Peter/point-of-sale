@@ -1783,6 +1783,8 @@ features.register(app, globals())
 
 import teams
 teams.register(app, globals())
+import analytics
+analytics.register(app, globals())
 # ═══════════════════ start ═══════════════════
 if __name__ == '__main__':
     print('=' * 50 + '\n  NODDY STORE POS\n' + '=' * 50)

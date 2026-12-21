@@ -4,7 +4,10 @@
 {% block extra_css %}{% include '_components.html' %}{% endblock %}
 
 {% block content %}
-{% set mgr = session.role in ('admin', 'manager') %}
+{% set flt = flt|default({}) %}
+{% set has_filter = has_filter|default(false) %}
+{% set mgr = can('inventory_manage') if can is defined else (session.role in ('admin', 'manager')) %}
+{% set tlist = transfer_list|default(all_stock) %}
 {% set ns = namespace(value=0) %}
 {% for p in all_stock %}{% set ns.value = ns.value + (p.buying_price * p.stock_qty) %}{% endfor %}
 
@@ -16,9 +19,30 @@
     </div>
 </div>
 
+<div class="filter-bar">
+    <form method="GET" action="/stock" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;width:100%">
+        <div><span class="filter-label">Added from</span><input type="date" name="added_from" value="{{ flt.added_from or '' }}"></div>
+        <div><span class="filter-label">Added to</span><input type="date" name="added_to" value="{{ flt.added_to or '' }}"></div>
+        <div><span class="filter-label">Sold from</span><input type="date" name="sold_from" value="{{ flt.sold_from or '' }}"></div>
+        <div><span class="filter-label">Sold to</span><input type="date" name="sold_to" value="{{ flt.sold_to or '' }}"></div>
+        {% if branches|length > 1 %}
+        <div><span class="filter-label">Branch</span>
+            <select name="branch"><option value="">All branches</option>
+                {% for b in branches %}<option value="{{ b.id }}" {% if flt.branch == b.id %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
+            </select></div>
+        {% endif %}
+        <div><span class="filter-label">Search</span><input type="text" name="q" maxlength="80" placeholder="Name or barcode" value="{{ flt.q or '' }}"></div>
+        <button class="btn btn-primary" type="submit">Filter</button>
+        {% if has_filter %}<a class="btn btn-secondary" href="/stock">Clear</a>{% endif %}
+    </form>
+    <p class="muted small" style="width:100%;margin-top:6px">
+        <b>Added</b> is the day the product was entered. <b>Sold</b> shows only products that sold in that period,
+        and the Sold column then counts that period only.</p>
+</div>
+
 <div class="kpi-grid three">
     <div class="stat-card"><div class="stat-icon">{{ icon('package') }}</div>
-        <div class="stat-info"><div class="number">{{ all_stock|length }}</div><div class="label">Total products</div></div></div>
+        <div class="stat-info"><div class="number">{{ all_stock|length }}</div><div class="label">Total products{% if has_filter %} (filtered){% endif %}</div></div></div>
     <div class="stat-card"><div class="stat-icon">{{ icon('alert') }}</div>
         <div class="stat-info"><div class="number">{{ low_stock|length }}</div><div class="label">Low stock items</div>
             {% if low_stock %}<span class="chip warn">Needs restock</span>{% endif %}</div></div>
@@ -69,7 +93,7 @@
     {% if mgr %}
     <div class="card">
         <div class="card-header"><h3>Transfer stock</h3></div>
-        {% if all_stock|length == 0 %}
+        {% if tlist|length == 0 %}
             <p class="empty">No products yet. <a href="/products" style="text-decoration:underline">Add a product</a> first.</p>
         {% elif branches|length < 2 %}
             <p class="empty">You have one branch. <a href="/branches" style="text-decoration:underline">Add a second branch</a> to move stock between branches.</p>
@@ -77,7 +101,7 @@
         <form method="POST" action="/stock/transfer">
             <div class="form-group"><label>Product</label>
                 <select name="product_id" required>
-                    {% for p in all_stock %}<option value="{{ p.id }}">{{ p.name }} — {{ p.branch_name }} ({{ p.stock_qty }})</option>{% endfor %}
+                    {% for p in tlist %}<option value="{{ p.id }}">{{ p.name }} — {{ p.branch_name }} ({{ p.stock_qty }})</option>{% endfor %}
                 </select></div>
             <div class="form-group"><label>From branch</label>
                 <select name="from_branch" required>{% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
@@ -95,7 +119,8 @@
     <div class="card-header"><h3>All stock</h3><span class="muted small">{{ all_stock|length }} products</span></div>
     <table>
         <thead><tr><th>Product</th><th>Department</th><th>Category</th><th>Branch</th><th>In stock</th>
-            <th>Min</th><th>Buy price</th><th>Sell price</th><th>Margin</th>{% if mgr %}<th></th>{% endif %}</tr></thead>
+            <th>Min</th><th>Buy price</th><th>Sell price</th><th>Margin</th>
+            <th>Added</th><th>Sold{% if flt.sold_from or flt.sold_to %} (period){% endif %}</th><th>Last sold</th>{% if mgr %}<th></th>{% endif %}</tr></thead>
         <tbody>
             {% for p in all_stock %}
             {% set margin = ((p.selling_price - p.buying_price) / p.selling_price * 100) if p.selling_price > 0 else 0 %}
@@ -111,11 +136,17 @@
                 <td>TZS {{ "{:,.0f}".format(p.buying_price) }}</td>
                 <td>TZS {{ "{:,.0f}".format(p.selling_price) }}</td>
                 <td class="{{ 'neg' if margin < 0 else '' }}">{{ "{:.1f}".format(margin) }}%</td>
+                <td class="muted">{{ p.created_at[:10] if p.created_at else '—' }}</td>
+                <td>{{ p.sold_qty or 0 }}</td>
+                <td class="muted">{{ p.last_sold[:10] if p.last_sold else '—' }}</td>
                 {% if mgr %}<td><button type="button" class="btn btn-secondary btn-sm adjust-btn"
                         data-id="{{ p.id }}" data-name="{{ p.name }}" data-stock="{{ p.stock_qty }}" data-mode="">Adjust</button></td>{% endif %}
             </tr>
             {% else %}
-            <tr><td colspan="10" class="empty">No products yet. <a href="/products" style="text-decoration:underline">Add your first product</a>.</td></tr>
+            <tr><td colspan="13" class="empty">
+                {% if has_filter %}No products match these filters. <a href="/stock" style="text-decoration:underline">Clear the filters</a>.
+                {% else %}No products yet. <a href="/products" style="text-decoration:underline">Add your first product</a>.{% endif %}
+            </td></tr>
             {% endfor %}
         </tbody>
     </table>

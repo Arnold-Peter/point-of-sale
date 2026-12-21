@@ -131,7 +131,12 @@
         'Roles': 'Majukumu', 'Permissions': 'Ruhusa', 'New group': 'Kikundi kipya', 'New task': 'Kazi mpya',
         'Assign task': 'Wape kazi', 'Mark done': 'Imekamilika', 'Undo': 'Tendua', 'To do': 'Za kufanya', 'Done': 'Zimekamilika',
         'Overdue': 'Imechelewa', 'Members': 'Wanachama', 'Create group': 'Unda kikundi', 'Save permissions': 'Hifadhi ruhusa',
-        'Reset to standard': 'Rudisha kawaida', 'Only the owner can': 'Mmiliki pekee anaweza'
+        'Reset to standard': 'Rudisha kawaida', 'Only the owner can': 'Mmiliki pekee anaweza',
+        'Analytics': 'Uchambuzi', 'Daily': 'Kila siku', 'Weekly': 'Kila wiki', 'Monthly': 'Kila mwezi', 'Yearly': 'Kila mwaka',
+        'Show': 'Onyesha', 'From': 'Kuanzia', 'To': 'Hadi', 'Added': 'Imeongezwa', 'Last sold': 'Ilipouzwa mwisho',
+        'Added from': 'Imeongezwa kuanzia', 'Added to': 'Imeongezwa hadi', 'Sold from': 'Imeuzwa kuanzia', 'Sold to': 'Imeuzwa hadi',
+        'Sales and profit trend': 'Mwenendo wa mauzo na faida', 'Profit and loss': 'Faida na hasara',
+        'Product trend': 'Mwenendo wa bidhaa', 'Cost of goods': 'Gharama ya bidhaa', 'Sales made': 'Mauzo yaliyofanyika'
     };
     var RULES = [
         [/^(\d+) records?$/, 'rekodi $1'], [/^(\d+) transactions?$/, 'miamala $1'],

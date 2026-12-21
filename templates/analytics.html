@@ -1,0 +1,347 @@
+{% extends 'base.html' %}
+{% block title %}Analytics — Noddy Store POS{% endblock %}
+{% block extra_css %}{% include '_components.html' %}
+<style>
+    .chart-box{position:relative;height:320px;}
+    .chart-box.tall{height:380px;}
+    #msg{display:none;}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div><h2>Analytics</h2><p>Sales, profit and loss, and product charts. Weeks start on Monday.</p></div>
+</div>
+<div id="msg" class="alert alert-error"></div>
+
+<div class="card">
+    <div class="filter-bar" style="margin:0;border:none;padding:0;background:none">
+        <div class="seg" id="gran">
+            <a href="#" data-g="day" class="active">Daily</a><a href="#" data-g="week">Weekly</a><a href="#" data-g="month">Monthly</a><a href="#" data-g="year">Yearly</a>
+        </div>
+        <div><span class="filter-label">From</span><input type="date" id="f_from"></div>
+        <div><span class="filter-label">To</span><input type="date" id="f_to"></div>
+        {% if branches|length > 1 %}
+        <div><span class="filter-label">Branch</span>
+            <select id="f_branch"><option value="">All branches</option>
+                {% for b in branches %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></div>
+        {% endif %}
+        <div><span class="filter-label">Product (for the product trend)</span>
+            <select id="f_product"><option value="">Choose a product</option>
+                {% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></div>
+        <button class="btn btn-primary" id="apply" type="button">Show</button>
+    </div>
+</div>
+
+<div class="kpi-grid six">
+    <div class="stat-card"><div class="stat-info"><div class="number" id="k_rev">—</div><div class="label">Revenue</div></div></div>
+    <div class="stat-card"><div class="stat-info"><div class="number" id="k_cost">—</div><div class="label">Cost of goods</div></div></div>
+    <div class="stat-card"><div class="stat-info"><div class="number" id="k_gross">—</div><div class="label">Gross profit</div></div></div>
+    <div class="stat-card"><div class="stat-info"><div class="number" id="k_exp">—</div><div class="label">Expenses</div></div></div>
+    <div class="stat-card"><div class="stat-info"><div class="number" id="k_net">—</div><div class="label">Net profit</div></div></div>
+    <div class="stat-card"><div class="stat-info"><div class="number" id="k_txn">—</div><div class="label">Sales made</div></div></div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h3>Sales and profit trend</h3></div>
+    <div class="chart-box tall" id="b_trend"><canvas id="c_trend"></canvas></div>
+    <p class="empty" id="e_trend" style="display:none">No sales or expenses in this period.</p>
+</div>
+
+<div class="card">
+    <div class="card-header"><h3>Profit and loss</h3></div>
+    <div class="chart-box tall" id="b_pl"><canvas id="c_pl"></canvas></div>
+    <p class="empty" id="e_pl" style="display:none">No sales or expenses in this period.</p>
+</div>
+
+<div class="card">
+    <div class="card-header"><h3>Profit and loss for a specific period</h3></div>
+    <div class="filter-bar" style="margin:0 0 14px;border:none;padding:0;background:none">
+        <div><span class="filter-label">Period</span>
+            <select id="p_type">
+                <option value="day">One day</option><option value="week">One week</option>
+                <option value="month">One month</option><option value="year">One year</option>
+            </select></div>
+        <div><span class="filter-label" id="p_label">Day</span><input id="p_value" type="date"></div>
+        <button class="btn btn-primary" id="p_go" type="button">Show</button>
+    </div>
+    <div class="grid-2">
+        <div><div class="chart-box" id="b_pcomp"><canvas id="c_pcomp"></canvas></div>
+            <p class="empty" id="e_pcomp" style="display:none">No sales or expenses in this period.</p></div>
+        <div><div class="chart-box" id="b_psub"><canvas id="c_psub"></canvas></div>
+            <p class="empty" id="e_psub" style="display:none">No sales or expenses in this period.</p></div>
+    </div>
+    <table style="margin-top:14px">
+        <thead><tr><th>Item</th><th>Amount (TZS)</th><th>% of revenue</th></tr></thead>
+        <tbody id="p_table"></tbody>
+    </table>
+</div>
+
+<div class="grid-2">
+    <div class="card"><div class="card-header"><h3>Top products by units sold</h3></div>
+        <div class="chart-box" id="b_qty"><canvas id="c_qty"></canvas></div><p class="empty" id="e_qty" style="display:none">No sales in this period.</p></div>
+    <div class="card"><div class="card-header"><h3>Top products by revenue</h3></div>
+        <div class="chart-box" id="b_rev"><canvas id="c_rev"></canvas></div><p class="empty" id="e_rev" style="display:none">No sales in this period.</p></div>
+    <div class="card"><div class="card-header"><h3>Top products by profit</h3></div>
+        <div class="chart-box" id="b_prof"><canvas id="c_prof"></canvas></div><p class="empty" id="e_prof" style="display:none">No sales in this period.</p></div>
+    <div class="card"><div class="card-header"><h3>Sales by category</h3></div>
+        <div class="chart-box" id="b_cat"><canvas id="c_cat"></canvas></div><p class="empty" id="e_cat" style="display:none">No sales in this period.</p></div>
+    <div class="card"><div class="card-header"><h3>Sales by payment method</h3></div>
+        <div class="chart-box" id="b_pay"><canvas id="c_pay"></canvas></div><p class="empty" id="e_pay" style="display:none">No sales in this period.</p></div>
+    <div class="card"><div class="card-header"><h3>Products closest to running out</h3></div>
+        <div class="chart-box" id="b_low"><canvas id="c_low"></canvas></div><p class="empty" id="e_low" style="display:none">No products yet.</p></div>
+</div>
+
+<div class="card">
+    <div class="card-header"><h3>Product trend</h3></div>
+    <div class="chart-box tall" id="b_ptrend"><canvas id="c_ptrend"></canvas></div>
+    <p class="empty" id="e_ptrend">Choose a product above, then press Show.</p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+(function () {
+    var TODAY = '{{ today }}';
+    var $ = function (id) { return document.getElementById(id); };
+    var css = function (n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); };
+    var fmt = function (n) { return Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 }); };
+    function short(n) {
+        var a = Math.abs(n), s = n < 0 ? '-' : '';
+        if (a >= 1e9) return s + (a / 1e9).toFixed(1).replace(/\.0$/, '') + 'B';
+        if (a >= 1e6) return s + (a / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+        if (a >= 1e3) return s + (a / 1e3).toFixed(1).replace(/\.0$/, '') + 'k';
+        return s + Math.round(a * 100) / 100;
+    }
+    function cut(s, n) { return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+    function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+    function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function palette() { return { rev: css('--blue'), cost: '#94A3B8', exp: '#A78BFA', gross: '#38BDF8', up: css('--success'), down: css('--danger') }; }
+    function titleOpt(t) { return { display: true, text: t, color: css('--text'), font: { size: 14, weight: '600' }, padding: { bottom: 12 } }; }
+    var GRAN = { day: 'Day', week: 'Week', month: 'Month', year: 'Year' };
+
+    // writes the value on top of every bar
+    var valueLabels = {
+        id: 'valueLabels',
+        afterDatasetsDraw: function (chart, args, opts) {
+            if (!opts || !opts.show) return;
+            var ctx = chart.ctx, horiz = chart.options.indexAxis === 'y';
+            ctx.save(); ctx.fillStyle = css('--text-2'); ctx.font = '11px Segoe UI, sans-serif';
+            chart.data.datasets.forEach(function (ds, i) {
+                var meta = chart.getDatasetMeta(i);
+                if (meta.hidden || meta.type !== 'bar') return;
+                meta.data.forEach(function (bar, j) {
+                    var v = Number(ds.data[j]);
+                    if (!v) return;
+                    if (horiz) { ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(short(v), bar.x + 5, bar.y); }
+                    else { ctx.textAlign = 'center'; ctx.textBaseline = v < 0 ? 'top' : 'bottom'; ctx.fillText(short(v), bar.x, bar.y + (v < 0 ? 4 : -4)); }
+                });
+            });
+            ctx.restore();
+        }
+    };
+    var charts = {};
+    function draw(id, cfg, recolor) {
+        if (charts[id]) charts[id].destroy();
+        cfg.plugins = (cfg.plugins || []).concat([valueLabels]);
+        var ch = new Chart($(id), cfg);
+        charts[id] = ch;
+        if (recolor) { recolor(ch); ch.update('none'); }
+    }
+    function show(key, has) {
+        $('b_' + key).style.display = has ? '' : 'none';
+        $('e_' + key).style.display = has ? 'none' : '';
+        return has;
+    }
+    function showError(t) { var m = $('msg'); m.textContent = t; m.style.display = 'block'; }
+    function axis(x, y) {
+        return { x: { title: { display: true, text: x } },
+                 y: { beginAtZero: true, title: { display: true, text: y }, ticks: { callback: function (v) { return short(v); } } } };
+    }
+    var BASE = { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 18, right: 8 } } };
+
+    function render(d) {
+        var P = palette(), gl = GRAN[d.granularity], range = d.from + ' to ' + d.to, n = d.labels.length, T = d.totals;
+        $('k_rev').textContent = 'TZS ' + fmt(T.revenue); $('k_cost').textContent = 'TZS ' + fmt(T.cost);
+        $('k_gross').textContent = 'TZS ' + fmt(T.gross); $('k_exp').textContent = 'TZS ' + fmt(T.expenses);
+        $('k_txn').textContent = fmt(T.txns);
+        var net = $('k_net'); net.textContent = 'TZS ' + fmt(T.net);
+        net.className = 'number ' + (T.net > 0 ? 'pos' : (T.net < 0 ? 'neg' : ''));
+        var any = T.revenue > 0 || T.expenses > 0;
+
+        if (show('trend', any)) draw('c_trend', {
+            type: 'bar',
+            data: { labels: d.labels, datasets: [
+                { type: 'bar', label: 'Revenue (TZS)', data: d.revenue, yAxisID: 'y', order: 2 },
+                { type: 'line', label: 'Net profit (TZS)', data: d.net, yAxisID: 'y', tension: .3, pointRadius: n > 40 ? 0 : 3, order: 1 },
+                { type: 'line', label: 'Number of sales', data: d.txns, yAxisID: 'y1', borderDash: [5, 4], tension: .3, pointRadius: 0, order: 0 }] },
+            options: Object.assign({}, BASE, {
+                interaction: { mode: 'index', intersect: false },
+                plugins: { title: titleOpt('Sales and profit per ' + gl.toLowerCase() + ' · ' + range), legend: { position: 'bottom' },
+                           valueLabels: { show: n <= 12 },
+                           tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + fmt(c.parsed.y); } } } },
+                scales: { x: { title: { display: true, text: gl } },
+                          y: { beginAtZero: true, title: { display: true, text: 'Amount (TZS)' }, ticks: { callback: function (v) { return short(v); } } },
+                          y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: 'Number of sales' }, ticks: { precision: 0 } } } })
+        }, function (ch) {
+            var s = ch.data.datasets;
+            s[0].backgroundColor = P.rev; s[1].borderColor = P.up; s[1].backgroundColor = P.up; s[2].borderColor = P.cost; s[2].backgroundColor = P.cost;
+        });
+
+        if (show('pl', any)) draw('c_pl', {
+            type: 'bar',
+            data: { labels: d.labels, datasets: [
+                { label: 'Revenue', data: d.revenue }, { label: 'Cost of goods', data: d.cost },
+                { label: 'Expenses', data: d.expenses }, { label: 'Net profit', data: d.net }] },
+            options: Object.assign({}, BASE, {
+                interaction: { mode: 'index', intersect: false },
+                plugins: { title: titleOpt('Profit and loss per ' + gl.toLowerCase() + ' · ' + range), legend: { position: 'bottom' },
+                           valueLabels: { show: n <= 6 },
+                           tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': TZS ' + fmt(c.parsed.y); } } } },
+                scales: axis(gl, 'Amount (TZS)') })
+        }, function (ch) {
+            var s = ch.data.datasets;
+            s[0].backgroundColor = P.rev; s[1].backgroundColor = P.cost; s[2].backgroundColor = P.exp;
+            s[3].backgroundColor = d.net.map(function (v) { return v >= 0 ? P.up : P.down; });
+        });
+
+        hbar('qty', d.top_qty, 'Units sold', 'Top 10 products by units sold', P.rev);
+        hbar('rev', d.top_revenue, 'Revenue (TZS)', 'Top 10 products by revenue', P.gross);
+        hbar('prof', d.top_profit, 'Profit (TZS)', 'Top 10 products by profit', P.up);
+        donut('cat', d.categories, 'Share of revenue by category');
+        donut('pay', d.payments.map(function (x) { return { name: cap(x.name), value: x.value }; }), 'Share of revenue by payment method');
+
+        if (show('low', d.low_stock.length)) draw('c_low', {
+            type: 'bar',
+            data: { labels: d.low_stock.map(function (x) { return cut(x.name, 14); }), datasets: [
+                { label: 'In stock', data: d.low_stock.map(function (x) { return x.stock; }) },
+                { label: 'Minimum level', data: d.low_stock.map(function (x) { return x.min; }) }] },
+            options: Object.assign({}, BASE, {
+                plugins: { title: titleOpt('Lowest stock compared with the minimum level'), legend: { position: 'bottom' }, valueLabels: { show: true } },
+                scales: axis('Product', 'Units') })
+        }, function (ch) { ch.data.datasets[0].backgroundColor = P.rev; ch.data.datasets[1].backgroundColor = P.cost; });
+
+        if (show('ptrend', !!d.product)) draw('c_ptrend', {
+            type: 'bar',
+            data: { labels: d.labels, datasets: [
+                { type: 'bar', label: 'Units sold', data: d.product.qty, yAxisID: 'y' },
+                { type: 'line', label: 'Revenue (TZS)', data: d.product.revenue, yAxisID: 'y1', tension: .3, pointRadius: n > 40 ? 0 : 3 }] },
+            options: Object.assign({}, BASE, {
+                interaction: { mode: 'index', intersect: false },
+                plugins: { title: titleOpt(d.product.name + ' per ' + gl.toLowerCase() + ' · ' + range), legend: { position: 'bottom' }, valueLabels: { show: n <= 12 } },
+                scales: { x: { title: { display: true, text: gl } },
+                          y: { beginAtZero: true, title: { display: true, text: 'Units sold' }, ticks: { precision: 0 } },
+                          y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: 'Revenue (TZS)' }, ticks: { callback: function (v) { return short(v); } } } } })
+        }, function (ch) { ch.data.datasets[0].backgroundColor = P.rev; ch.data.datasets[1].borderColor = P.up; ch.data.datasets[1].backgroundColor = P.up; });
+    }
+
+    function hbar(key, list, valueLabel, title, color) {
+        if (!show(key, list.length)) return;
+        draw('c_' + key, {
+            type: 'bar',
+            data: { labels: list.map(function (x) { return cut(x.name, 22); }), datasets: [{ label: valueLabel, data: list.map(function (x) { return x.value; }) }] },
+            options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, layout: { padding: { right: 48 } },
+                plugins: { title: titleOpt(title), legend: { display: false }, valueLabels: { show: true },
+                           tooltip: { callbacks: { label: function (c) { return valueLabel + ': ' + fmt(c.parsed.x); } } } },
+                scales: { x: { beginAtZero: true, title: { display: true, text: valueLabel }, ticks: { callback: function (v) { return short(v); } } },
+                          y: { title: { display: true, text: 'Product' } } } }
+        }, function (ch) { ch.data.datasets[0].backgroundColor = color; });
+    }
+    function donut(key, list, title) {
+        if (!show(key, list.length)) return;
+        var tot = list.reduce(function (s, x) { return s + x.value; }, 0) || 1;
+        draw('c_' + key, {
+            type: 'doughnut',
+            data: { labels: list.map(function (x) { return x.name + ' (' + Math.round(x.value / tot * 100) + '%)'; }),
+                    datasets: [{ data: list.map(function (x) { return x.value; }) }] },
+            options: { responsive: true, maintainAspectRatio: false,
+                plugins: { title: titleOpt(title), legend: { position: 'bottom' },
+                           tooltip: { callbacks: { label: function (c) { return c.label.split(' (')[0] + ': TZS ' + fmt(c.parsed); } } } } }
+        });
+    }
+
+    // ───── controls ─────
+    var gran = 'day';
+    function preset(g) {
+        var t = new Date(TODAY + 'T00:00:00'), f = new Date(t);
+        if (g === 'day') f.setDate(t.getDate() - 29);
+        else if (g === 'week') f.setDate(t.getDate() - 83);
+        else if (g === 'month') f = new Date(t.getFullYear(), t.getMonth() - 11, 1);
+        else f = new Date(t.getFullYear() - 4, 0, 1);
+        $('f_from').value = ymd(f); $('f_to').value = TODAY;
+    }
+    function load() {
+        $('msg').style.display = 'none';
+        var q = new URLSearchParams({ g: gran, from: $('f_from').value, to: $('f_to').value,
+                                      product: $('f_product').value, branch: $('f_branch') ? $('f_branch').value : '' });
+        fetch('/api/analytics?' + q.toString(), { credentials: 'same-origin' })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(function (x) { if (!x.ok) showError(x.j.error || x.j.message || 'Could not load the charts.'); else render(x.j); })
+            .catch(function () { showError('Network problem. Please try again.'); });
+    }
+    document.querySelectorAll('#gran a').forEach(function (a) {
+        a.addEventListener('click', function (e) {
+            e.preventDefault();
+            document.querySelectorAll('#gran a').forEach(function (x) { x.classList.toggle('active', x === a); });
+            gran = a.dataset.g; preset(gran); load();
+        });
+    });
+    $('apply').addEventListener('click', load);
+
+    // ───── one specific period ─────
+    function setPicker() {
+        var t = $('p_type').value, inp = $('p_value');
+        if (t === 'month') { inp.type = 'month'; inp.value = TODAY.slice(0, 7); $('p_label').textContent = 'Month'; }
+        else if (t === 'year') { inp.type = 'number'; inp.min = 2000; inp.max = 2100; inp.step = 1; inp.value = TODAY.slice(0, 4); $('p_label').textContent = 'Year'; }
+        else { inp.type = 'date'; inp.value = TODAY; $('p_label').textContent = t === 'week' ? 'Any day in the week' : 'Day'; }
+    }
+    $('p_type').addEventListener('change', setPicker);
+    function loadPeriod() {
+        $('msg').style.display = 'none';
+        var q = new URLSearchParams({ type: $('p_type').value, value: $('p_value').value, branch: $('f_branch') ? $('f_branch').value : '' });
+        fetch('/api/analytics/period?' + q.toString(), { credentials: 'same-origin' })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(function (x) { if (!x.ok) showError(x.j.error || x.j.message || 'Could not load the period.'); else renderPeriod(x.j); })
+            .catch(function () { showError('Network problem. Please try again.'); });
+    }
+    function renderPeriod(d) {
+        var P = palette(), T = d.totals, any = T.revenue > 0 || T.expenses > 0;
+        var items = [['Revenue', T.revenue, P.rev], ['Cost of goods', T.cost, P.cost], ['Gross profit', T.gross, P.gross],
+                     ['Expenses', T.expenses, P.exp], ['Net profit', T.net, T.net >= 0 ? P.up : P.down]];
+        show('pcomp', any); show('psub', any);
+        if (any) {
+            draw('c_pcomp', {
+                type: 'bar',
+                data: { labels: items.map(function (x) { return x[0]; }), datasets: [{ label: 'Amount (TZS)', data: items.map(function (x) { return x[1]; }) }] },
+                options: Object.assign({}, BASE, {
+                    plugins: { title: titleOpt('Profit and loss · ' + d.title), legend: { display: false }, valueLabels: { show: true },
+                               tooltip: { callbacks: { label: function (c) { return 'TZS ' + fmt(c.parsed.y); } } } },
+                    scales: axis('Item', 'Amount (TZS)') })
+            }, function (ch) { ch.data.datasets[0].backgroundColor = items.map(function (x) { return x[2]; }); });
+            draw('c_psub', {
+                type: 'bar',
+                data: { labels: d.labels, datasets: [
+                    { type: 'bar', label: 'Revenue (TZS)', data: d.revenue },
+                    { type: 'line', label: 'Net profit (TZS)', data: d.net, tension: .3, pointRadius: d.labels.length > 40 ? 0 : 3 }] },
+                options: Object.assign({}, BASE, {
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { title: titleOpt('Revenue and net profit per ' + d.sub_label.toLowerCase()), legend: { position: 'bottom' }, valueLabels: { show: d.labels.length <= 12 } },
+                    scales: axis(d.sub_label, 'Amount (TZS)') })
+            }, function (ch) { ch.data.datasets[0].backgroundColor = P.rev; ch.data.datasets[1].borderColor = P.up; ch.data.datasets[1].backgroundColor = P.up; });
+        }
+        var body = $('p_table'); body.innerHTML = '';
+        items.forEach(function (x) {
+            var tr = document.createElement('tr');
+            [x[0], fmt(x[1]), T.revenue > 0 ? (x[1] / T.revenue * 100).toFixed(1) + '%' : '—'].forEach(function (t) {
+                var td = document.createElement('td'); td.textContent = t; tr.appendChild(td);
+            });
+            body.appendChild(tr);
+        });
+    }
+    $('p_go').addEventListener('click', loadPeriod);
+
+    preset('day'); setPicker(); load(); loadPeriod();
+})();
+</script>
+{% endblock %}
