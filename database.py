@@ -309,9 +309,9 @@ f"""CREATE TABLE IF NOT EXISTS Logs(
     check_out TIME NULL,
     status VARCHAR(20) DEFAULT 'present',
     UNIQUE KEY uq_Logs(user_id, `date`),
-    CONSTRAINT fk_att_user FOREIGN KEY (user_id)
+    CONSTRAINT fk_logs_user FOREIGN KEY (user_id)
         REFERENCES users(id) ON DELETE CASCADE,
-    CONSTRAINT fk_att_branch FOREIGN KEY (branch_id)
+    CONSTRAINT fk_logs_branch FOREIGN KEY (branch_id)
         REFERENCES branches(id) ON DELETE SET NULL
 ) {T}""",
 
